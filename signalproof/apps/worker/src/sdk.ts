@@ -7,7 +7,10 @@
 // sends one transaction that records the evidence hash and opens the position.
 import fs from "node:fs/promises";
 import { Keypair, PublicKey, SystemProgram, Connection, VersionedTransaction, Transaction } from "@solana/web3.js";
-import { AnchorProvider, BN, Program, type Wallet, type Idl } from "@coral-xyz/anchor";
+// @coral-xyz/anchor is CommonJS: Node's ESM loader does not expose `BN` as a
+// named export, so take the runtime values from the default export.
+import anchor from "@coral-xyz/anchor";
+import type { Wallet, Idl } from "@coral-xyz/anchor";
 import {
   PythSolanaReceiver,
   PRO_COMPATIBLE_PUSH_ORACLE_PROGRAM_ID,
@@ -19,6 +22,8 @@ import { archiveEvidence } from "./archive.js";
 import { binaryData, latestSignedUpdates, parsedPublishTime, signedUpdatesAtOrAfter } from "./pyth.js";
 import { usdToE6 } from "./rules.js";
 import type { Direction, EvidenceManifest } from "./types.js";
+
+const { AnchorProvider, BN, Program } = anchor;
 
 class KeypairWallet implements Wallet {
   constructor(readonly payer: Keypair) {}
