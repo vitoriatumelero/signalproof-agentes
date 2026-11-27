@@ -11,7 +11,10 @@
 //!   close it with a Full-verified Pyth price published inside a narrow window,
 //!   so losing trades cannot be kept open or hidden.
 //! - Entry and exit prices are read from Pyth `PriceUpdateV2` accounts by this
-//!   program, never from instruction arguments.
+//!   program, never from instruction arguments. Both must be fresh (entry) or
+//!   inside a short window (exit), with a confidence interval under 2% of price.
+//! - A fixed round-trip cost (`PAPER_COST_BPS`) is charged on close, so paper
+//!   results are not better than a real fill would be.
 //!
 //! This is PAPER trading: no tokens move. Cash is a virtual USD balance.
 
@@ -20,8 +23,14 @@ use pyth_solana_receiver_sdk::price_update::{PriceUpdateV2, VerificationLevel};
 
 declare_id!("GFjyE1Mz3oJE4cGg8nCPHR8PzkA4EaBAq9pRwkosHGXW");
 
-const MAX_ENTRY_PRICE_AGE_SECS: u64 = 60;
-const CLOSE_WINDOW_SECS: i64 = 120;
+/// Short so the agent cannot pick a stale price after the market has moved.
+const MAX_ENTRY_PRICE_AGE_SECS: u64 = 20;
+/// Short so whoever closes cannot pick the best price inside the window.
+const CLOSE_WINDOW_SECS: i64 = 15;
+/// Pyth confidence interval must be at most 2% of the price.
+const MAX_CONF_BPS: u128 = 200;
+/// Simulated round-trip fees + slippage, charged on close.
+const PAPER_COST_BPS: i64 = 30;
 const MIN_HORIZON_SECS: i64 = 15 * 60;
 const MAX_HORIZON_SECS: i64 = 7 * 24 * 60 * 60;
 const MAX_ARCHIVE_REF_LEN: usize = 96;
@@ -38,9 +47,15 @@ pub mod signalproof {
 
     /// Creates one paper vault per agent key. `authority` pays and owns it;
     /// only `agent` can trade from it.
-    pub fn create_vault(ctx: Context<CreateVault>, agent: Pubkey, label: String, starting_cash_usd_e6: u64) -> Result<()> {
+    pub fn create_vault(
+        ctx: Context<CreateVault>,
+        agent: Pubkey,
+        label: String,
+        starting_cash_usd_e6: u64,
+    ) -> Result<()> {
         require!(label.len() <= MAX_LABEL_LEN, SignalProofError::LabelTooLong);
-        let starting_cash = i64::try_from(starting_cash_usd_e6).map_err(|_| error!(SignalProofError::InvalidAmount))?;
+        let starting_cash = i64::try_from(starting_cash_usd_e6)
+            .map_err(|_| error!(SignalProofError::InvalidAmount))?;
         require!(starting_cash > 0, SignalProofError::InvalidAmount);
 
         let vault = &mut ctx.accounts.vault;
@@ -60,8 +75,14 @@ pub mod signalproof {
     }
 
     /// Records the evidence hash and opens the paper position atomically.
-    pub fn execute_with_evidence(ctx: Context<ExecuteWithEvidence>, args: ExecuteArgs) -> Result<()> {
-        require!(args.archive_ref.len() <= MAX_ARCHIVE_REF_LEN, SignalProofError::ArchiveRefTooLong);
+    pub fn execute_with_evidence(
+        ctx: Context<ExecuteWithEvidence>,
+        args: ExecuteArgs,
+    ) -> Result<()> {
+        require!(
+            args.archive_ref.len() <= MAX_ARCHIVE_REF_LEN,
+            SignalProofError::ArchiveRefTooLong
+        );
         require!(
             args.direction == DIRECTION_LONG || args.direction == DIRECTION_SHORT,
             SignalProofError::InvalidDirection
@@ -70,7 +91,8 @@ pub mod signalproof {
             args.horizon_secs >= MIN_HORIZON_SECS && args.horizon_secs <= MAX_HORIZON_SECS,
             SignalProofError::InvalidHorizon
         );
-        let notional = i64::try_from(args.notional_usd_e6).map_err(|_| error!(SignalProofError::InvalidAmount))?;
+        let notional = i64::try_from(args.notional_usd_e6)
+            .map_err(|_| error!(SignalProofError::InvalidAmount))?;
         require!(notional > 0, SignalProofError::InvalidAmount);
 
         let clock = Clock::get()?;
@@ -81,16 +103,28 @@ pub mod signalproof {
             &args.feed_id,
         )?;
         require!(price.price > 0, SignalProofError::InvalidPrice);
+        check_confidence(price.price, price.conf)?;
 
         let vault_key = ctx.accounts.vault.key();
         let agent_key = ctx.accounts.agent.key();
 
         let vault = &mut ctx.accounts.vault;
-        require!(vault.cash_usd_e6 >= notional, SignalProofError::InsufficientCash);
+        require!(
+            vault.cash_usd_e6 >= notional,
+            SignalProofError::InsufficientCash
+        );
         let index = vault.trade_count;
-        vault.cash_usd_e6 = vault.cash_usd_e6.checked_sub(notional).ok_or(error!(SignalProofError::MathOverflow))?;
-        vault.trade_count = index.checked_add(1).ok_or(error!(SignalProofError::MathOverflow))?;
-        vault.open_count = vault.open_count.checked_add(1).ok_or(error!(SignalProofError::MathOverflow))?;
+        vault.cash_usd_e6 = vault
+            .cash_usd_e6
+            .checked_sub(notional)
+            .ok_or(error!(SignalProofError::MathOverflow))?;
+        vault.trade_count = index
+            .checked_add(1)
+            .ok_or(error!(SignalProofError::MathOverflow))?;
+        vault.open_count = vault
+            .open_count
+            .checked_add(1)
+            .ok_or(error!(SignalProofError::MathOverflow))?;
 
         let close_due = clock
             .unix_timestamp
@@ -117,6 +151,7 @@ pub mod signalproof {
         trade.exit_publish_time = 0;
         trade.pnl_usd_e6 = 0;
         trade.return_bps = 0;
+        trade.cost_usd_e6 = 0;
         trade.closed_by = Pubkey::default();
         trade.bump = ctx.bumps.trade;
 
@@ -148,9 +183,15 @@ pub mod signalproof {
         let clock = Clock::get()?;
         let closer = ctx.accounts.closer.key();
         let trade = &mut ctx.accounts.trade;
-        require!(trade.index == trade_index, SignalProofError::TradeIndexMismatch);
+        require!(
+            trade.index == trade_index,
+            SignalProofError::TradeIndexMismatch
+        );
         require!(trade.status == STATUS_OPEN, SignalProofError::AlreadyClosed);
-        require!(clock.unix_timestamp >= trade.close_due, SignalProofError::CloseTooEarly);
+        require!(
+            clock.unix_timestamp >= trade.close_due,
+            SignalProofError::CloseTooEarly
+        );
 
         let update = &ctx.accounts.price_update;
         // Historical update: it is older than `now` by design, so check Full
@@ -161,33 +202,63 @@ pub mod signalproof {
         );
         let exit = update.get_price_unchecked(&trade.feed_id)?;
         require!(exit.price > 0, SignalProofError::InvalidPrice);
+        check_confidence(exit.price, exit.conf)?;
+        let window_end = trade
+            .close_due
+            .checked_add(CLOSE_WINDOW_SECS)
+            .ok_or(error!(SignalProofError::MathOverflow))?;
         require!(
-            exit.publish_time >= trade.close_due && exit.publish_time <= trade.close_due + CLOSE_WINDOW_SECS,
+            exit.publish_time >= trade.close_due && exit.publish_time <= window_end,
             SignalProofError::PriceOutsideCloseWindow
         );
-        require!(exit.exponent == trade.entry_exponent, SignalProofError::ExponentChanged);
+        require!(
+            exit.exponent == trade.entry_exponent,
+            SignalProofError::ExponentChanged
+        );
 
-        let (raw_pnl, return_bps) = position_pnl(trade.direction, trade.notional_usd_e6, trade.entry_price, exit.price)?;
-        // A short can lose more than its notional. Cap the loss at the notional
-        // (as if liquidated) so cash and realized PnL stay consistent.
-        let pnl = raw_pnl.max(-trade.notional_usd_e6);
-        let proceeds = trade.notional_usd_e6.checked_add(pnl).ok_or(error!(SignalProofError::MathOverflow))?;
+        let settlement = settle(
+            trade.direction,
+            trade.notional_usd_e6,
+            trade.entry_price,
+            exit.price,
+        )?;
+        let pnl = settlement.pnl;
+        let proceeds = trade
+            .notional_usd_e6
+            .checked_add(pnl)
+            .ok_or(error!(SignalProofError::MathOverflow))?;
 
         trade.status = STATUS_CLOSED;
         trade.exit_price = exit.price;
         trade.exit_publish_time = exit.publish_time;
         trade.pnl_usd_e6 = pnl;
-        trade.return_bps = return_bps;
+        trade.return_bps = settlement.return_bps;
+        trade.cost_usd_e6 = settlement.cost;
         trade.closed_by = closer;
 
         let vault = &mut ctx.accounts.vault;
-        vault.cash_usd_e6 = vault.cash_usd_e6.checked_add(proceeds).ok_or(error!(SignalProofError::MathOverflow))?;
-        vault.open_count = vault.open_count.checked_sub(1).ok_or(error!(SignalProofError::MathOverflow))?;
-        vault.closed_count = vault.closed_count.checked_add(1).ok_or(error!(SignalProofError::MathOverflow))?;
+        vault.cash_usd_e6 = vault
+            .cash_usd_e6
+            .checked_add(proceeds)
+            .ok_or(error!(SignalProofError::MathOverflow))?;
+        vault.open_count = vault
+            .open_count
+            .checked_sub(1)
+            .ok_or(error!(SignalProofError::MathOverflow))?;
+        vault.closed_count = vault
+            .closed_count
+            .checked_add(1)
+            .ok_or(error!(SignalProofError::MathOverflow))?;
         if pnl > 0 {
-            vault.win_count = vault.win_count.checked_add(1).ok_or(error!(SignalProofError::MathOverflow))?;
+            vault.win_count = vault
+                .win_count
+                .checked_add(1)
+                .ok_or(error!(SignalProofError::MathOverflow))?;
         }
-        vault.realized_pnl_usd_e6 = vault.realized_pnl_usd_e6.checked_add(pnl).ok_or(error!(SignalProofError::MathOverflow))?;
+        vault.realized_pnl_usd_e6 = vault
+            .realized_pnl_usd_e6
+            .checked_add(pnl)
+            .ok_or(error!(SignalProofError::MathOverflow))?;
 
         emit!(TradeClosed {
             vault: vault.key(),
@@ -195,30 +266,81 @@ pub mod signalproof {
             exit_price: exit.price,
             exit_publish_time: exit.publish_time,
             pnl_usd_e6: pnl,
-            return_bps,
+            return_bps: settlement.return_bps,
             closed_by: closer,
         });
         Ok(())
     }
 }
 
-/// Returns (pnl in micro-USD, position return in basis points).
-fn position_pnl(direction: u8, notional: i64, entry: i64, exit: i64) -> Result<(i64, i64)> {
+/// Rejects prices whose Pyth confidence interval exceeds `MAX_CONF_BPS` of the price.
+fn check_confidence(price: i64, conf: u64) -> Result<()> {
+    let price = u128::try_from(price).map_err(|_| error!(SignalProofError::InvalidPrice))?;
+    let spread = u128::from(conf)
+        .checked_mul(10_000)
+        .ok_or(error!(SignalProofError::MathOverflow))?;
+    let limit = price
+        .checked_mul(MAX_CONF_BPS)
+        .ok_or(error!(SignalProofError::MathOverflow))?;
+    require!(spread <= limit, SignalProofError::PriceTooUncertain);
+    Ok(())
+}
+
+/// Gross PnL in micro-USD before costs.
+fn position_pnl(direction: u8, notional: i64, entry: i64, exit: i64) -> Result<i64> {
     require!(entry > 0 && exit > 0, SignalProofError::InvalidPrice);
-    let delta = (exit as i128).checked_sub(entry as i128).ok_or(error!(SignalProofError::MathOverflow))?;
-    let signed_delta = if direction == DIRECTION_LONG { delta } else { -delta };
-    let pnl = (notional as i128)
+    let delta = i128::from(exit)
+        .checked_sub(i128::from(entry))
+        .ok_or(error!(SignalProofError::MathOverflow))?;
+    let signed_delta = if direction == DIRECTION_LONG {
+        delta
+    } else {
+        delta
+            .checked_neg()
+            .ok_or(error!(SignalProofError::MathOverflow))?
+    };
+    let pnl = i128::from(notional)
         .checked_mul(signed_delta)
         .ok_or(error!(SignalProofError::MathOverflow))?
-        / (entry as i128);
-    let bps = signed_delta
-        .checked_mul(10_000)
+        .checked_div(i128::from(entry))
+        .ok_or(error!(SignalProofError::MathOverflow))?;
+    i64::try_from(pnl).map_err(|_| error!(SignalProofError::MathOverflow))
+}
+
+pub struct Settlement {
+    /// Net PnL after costs, never below -notional.
+    pub pnl: i64,
+    /// Net return in basis points, consistent with `pnl`.
+    pub return_bps: i64,
+    pub cost: i64,
+}
+
+/// Net result of a position: gross PnL minus `PAPER_COST_BPS`, with the loss
+/// capped at the notional (as if liquidated) so cash, PnL and return agree.
+fn settle(direction: u8, notional: i64, entry: i64, exit: i64) -> Result<Settlement> {
+    require!(notional > 0, SignalProofError::InvalidAmount);
+    let gross = position_pnl(direction, notional, entry, exit)?;
+    let cost = notional
+        .checked_mul(PAPER_COST_BPS)
+        .and_then(|v| v.checked_div(10_000))
+        .ok_or(error!(SignalProofError::MathOverflow))?;
+    let max_loss = notional
+        .checked_neg()
+        .ok_or(error!(SignalProofError::MathOverflow))?;
+    let pnl = gross
+        .checked_sub(cost)
         .ok_or(error!(SignalProofError::MathOverflow))?
-        / (entry as i128);
-    Ok((
-        i64::try_from(pnl).map_err(|_| error!(SignalProofError::MathOverflow))?,
-        i64::try_from(bps).map_err(|_| error!(SignalProofError::MathOverflow))?,
-    ))
+        .max(max_loss);
+    let return_bps = i128::from(pnl)
+        .checked_mul(10_000)
+        .and_then(|v| v.checked_div(i128::from(notional)))
+        .ok_or(error!(SignalProofError::MathOverflow))?;
+    Ok(Settlement {
+        pnl,
+        return_bps: i64::try_from(return_bps)
+            .map_err(|_| error!(SignalProofError::MathOverflow))?,
+        cost,
+    })
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
@@ -351,6 +473,7 @@ pub struct Trade {
     pub exit_publish_time: i64,
     pub pnl_usd_e6: i64,
     pub return_bps: i64,
+    pub cost_usd_e6: i64,
     pub closed_by: Pubkey,
     pub bump: u8,
 }
@@ -420,6 +543,8 @@ pub enum SignalProofError {
     InsufficientPythVerification,
     #[msg("Pyth price is outside the close window")]
     PriceOutsideCloseWindow,
+    #[msg("Pyth confidence interval is wider than 2% of the price")]
+    PriceTooUncertain,
     #[msg("Pyth feed exponent changed during the trade")]
     ExponentChanged,
     #[msg("Rent receiver must be the account that opened the position")]
@@ -434,22 +559,47 @@ mod tests {
 
     #[test]
     fn long_gains_when_price_rises() {
-        let (pnl, bps) = position_pnl(DIRECTION_LONG, 1_000_000_000, 100, 110).unwrap();
-        assert_eq!(pnl, 100_000_000);
-        assert_eq!(bps, 1_000);
+        assert_eq!(
+            position_pnl(DIRECTION_LONG, 1_000_000_000, 100, 110).unwrap(),
+            100_000_000
+        );
     }
 
     #[test]
     fn short_gains_when_price_falls() {
-        let (pnl, bps) = position_pnl(DIRECTION_SHORT, 1_000_000_000, 100, 90).unwrap();
-        assert_eq!(pnl, 100_000_000);
-        assert_eq!(bps, 1_000);
+        assert_eq!(
+            position_pnl(DIRECTION_SHORT, 1_000_000_000, 100, 90).unwrap(),
+            100_000_000
+        );
     }
 
     #[test]
-    fn short_loses_when_price_rises() {
-        let (pnl, bps) = position_pnl(DIRECTION_SHORT, 1_000_000_000, 100, 250).unwrap();
-        assert_eq!(pnl, -1_500_000_000);
-        assert_eq!(bps, -15_000);
+    fn settle_charges_cost_and_reports_net_return() {
+        // +10% gross on $1,000, minus 0.30% cost = +$97 = +970 bps.
+        let s = settle(DIRECTION_LONG, 1_000_000_000, 100, 110).unwrap();
+        assert_eq!(s.cost, 3_000_000);
+        assert_eq!(s.pnl, 97_000_000);
+        assert_eq!(s.return_bps, 970);
+    }
+
+    #[test]
+    fn settle_caps_short_loss_and_return_together() {
+        // Price 2.5x against a short: loss is capped at the notional, return at -100%.
+        let s = settle(DIRECTION_SHORT, 1_000_000_000, 100, 250).unwrap();
+        assert_eq!(s.pnl, -1_000_000_000);
+        assert_eq!(s.return_bps, -10_000);
+    }
+
+    #[test]
+    fn flat_trade_loses_only_the_cost() {
+        let s = settle(DIRECTION_LONG, 1_000_000_000, 100, 100).unwrap();
+        assert_eq!(s.pnl, -3_000_000);
+        assert_eq!(s.return_bps, -30);
+    }
+
+    #[test]
+    fn confidence_check_rejects_wide_intervals() {
+        assert!(check_confidence(10_000, 200).is_ok()); // exactly 2%
+        assert!(check_confidence(10_000, 201).is_err());
     }
 }

@@ -39,6 +39,7 @@ async function main(): Promise<void> {
       feedId,
       direction: account.direction === 0 ? "long" : "short",
       notionalUsd: num(account.notionalUsdE6) / 1e6,
+      costUsd: account.status === 1 ? num(account.costUsdE6) / 1e6 : null,
       entryPrice: num(account.entryPrice) * 10 ** account.entryExponent,
       exitPrice: account.status === 1 ? num(account.exitPrice) * 10 ** account.entryExponent : null,
       openedAt: num(account.openedAt),
@@ -50,6 +51,9 @@ async function main(): Promise<void> {
     });
   }
   tradeRows.sort((a, b) => b.openedAt - a.openedAt);
+
+  const missingByVault = new Map<string, number>();
+  for (const t of tradeRows) if (!t.evidenceAvailable) missingByVault.set(t.vault, (missingByVault.get(t.vault) ?? 0) + 1);
 
   const labelByVault = new Map<string, string>();
   const vaultRows = vaults.map(({ publicKey, account }) => {
@@ -67,6 +71,7 @@ async function main(): Promise<void> {
       tradeCount: num(account.tradeCount),
       openCount: account.openCount as number,
       closedCount: closed,
+      missingEvidenceCount: missingByVault.get(publicKey.toBase58()) ?? 0,
       winRatePct: closed > 0 ? Math.round(((account.winCount as number) / closed) * 1000) / 10 : null
     };
   });
