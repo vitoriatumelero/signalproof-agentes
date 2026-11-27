@@ -1,0 +1,27 @@
+{
+  "name": "@signalproof/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-feeds": "tsx src/check-feeds.ts",
+    "create-vaults": "tsx src/create-vaults.ts",
+    "agents": "tsx src/run-agents.ts",
+    "close": "tsx src/close-due.ts",
+    "verify": "tsx src/verify-evidence.ts",
+    "export": "tsx src/export-public.ts",
+    "test": "tsx --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
+    "@pythnetwork/pyth-solana-receiver": "^0.16.0",
+    "@solana/web3.js": "^1.98.4",
+    "dotenv": "^16.4.7",
+    "firecrawl": "^4.54.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}

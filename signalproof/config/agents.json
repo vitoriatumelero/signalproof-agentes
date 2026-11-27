@@ -1,0 +1,31 @@
+{
+  "assets": [
+    { "symbol": "JUP", "name": "Jupiter", "feedId": "", "newsQuery": "Jupiter Exchange JUP Solana", "defillamaUrl": "https://defillama.com/protocol/jupiter" },
+    { "symbol": "JTO", "name": "Jito", "feedId": "", "newsQuery": "Jito JTO Solana", "defillamaUrl": "https://defillama.com/protocol/jito" },
+    { "symbol": "RAY", "name": "Raydium", "feedId": "", "newsQuery": "Raydium RAY Solana", "defillamaUrl": "https://defillama.com/protocol/raydium" },
+    { "symbol": "ORCA", "name": "Orca", "feedId": "", "newsQuery": "Orca ORCA Solana DEX", "defillamaUrl": "https://defillama.com/protocol/orca" },
+    { "symbol": "DRIFT", "name": "Drift", "feedId": "", "newsQuery": "Drift Protocol DRIFT Solana", "defillamaUrl": "https://defillama.com/protocol/drift" }
+  ],
+  "agents": [
+    {
+      "id": "news",
+      "label": "News Sentiment Agent",
+      "strategy": "news-sentiment",
+      "keypairPath": "~/.config/solana/signalproof-agent-news.json",
+      "startingCashUsd": 10000,
+      "notionalUsd": 1000,
+      "horizonSecs": 7200,
+      "params": { "maxSources": 3, "maxSourceAgeHours": 72, "minSources": 2, "scoreThreshold": 1.0 }
+    },
+    {
+      "id": "tvl",
+      "label": "TVL Momentum Agent",
+      "strategy": "tvl-momentum",
+      "keypairPath": "~/.config/solana/signalproof-agent-tvl.json",
+      "startingCashUsd": 10000,
+      "notionalUsd": 1000,
+      "horizonSecs": 21600,
+      "params": { "change7dThresholdPct": 5 }
+    }
+  ]
+}

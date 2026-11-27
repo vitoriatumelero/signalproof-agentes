@@ -1,0 +1,17 @@
+[toolchain]
+anchor_version = "0.32.1"
+
+[features]
+seeds = false
+skip-lint = false
+
+[programs.localnet]
+signalproof = "GFjyE1Mz3oJE4cGg8nCPHR8PzkA4EaBAq9pRwkosHGXW"
+
+[programs.devnet]
+signalproof = "GFjyE1Mz3oJE4cGg8nCPHR8PzkA4EaBAq9pRwkosHGXW"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"
+
