@@ -7,7 +7,7 @@ Agentes de IA que só conseguem operar depois de registrar na Solana tudo o que 
 
 **Manhã: o programa e as carteiras**
 1. `npm install`, preencher o `apps/worker/.env`.
-2. `anchor build`. O conflito entre o Anchor e o SDK do Pyth já está resolvido pelo `Cargo.lock` do repositório. Não apaguem esse arquivo. Se ele for regenerado, vejam a seção "Known limits" do README.
+2. Build: sigam a sequência do passo 1 do README (`cargo build-sbf --tools-version v1.57`, `anchor keys sync`, de novo o `cargo build-sbf`, depois `anchor idl build`). O `anchor build` puro falha nesta versão, e a seção "Building" do README explica o motivo. Não apaguem o `Cargo.lock`.
 3. `anchor deploy` na devnet e `cargo test -p signalproof`.
 4. Criar as carteiras (operador + 2 agentes), fazer airdrop e rodar `npm run check-feeds` para preencher os `feedId` no `config/agents.json`. Ativo sem feed no Pyth sai da lista.
 

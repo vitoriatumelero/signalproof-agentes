@@ -43,10 +43,12 @@ Prerequisites: Node 20+, Rust, Solana CLI, Anchor CLI 0.32.1, a Firecrawl API ke
 npm install
 cp apps/worker/.env.example apps/worker/.env      # fill FIRECRAWL_API_KEY etc.
 
-# 1. Program
-mkdir -p target/deploy
-solana-keygen new --no-bip39-passphrase -o target/deploy/signalproof-keypair.json
-anchor keys sync && anchor build && anchor deploy --provider.cluster devnet
+# 1. Program (see "Building" below for why it is not plain `anchor build`)
+cargo build-sbf --tools-version v1.57            # creates target/deploy/signalproof-keypair.json on first run
+anchor keys sync                                  # put that keypair's address in declare_id! and Anchor.toml
+cargo build-sbf --tools-version v1.57            # rebuild with the synced program ID
+anchor idl build -o target/idl/signalproof.json -t target/types/signalproof.ts
+anchor deploy --provider.cluster devnet
 # put the program address in PROGRAM_ID in apps/worker/.env
 cargo test -p signalproof                          # PnL math unit tests
 
@@ -86,10 +88,20 @@ await sp.executeWithEvidence({ manifest, feedId, direction: "long", notionalUsd:
 
 The operator creates the vault once with `createVault(agentPublicKey, label, startingCashUsd)`.
 
+## Building
+
+Plain `anchor build` fails here. Anchor 0.32 activates Solana 2.3.0, whose platform tools ship Cargo 1.84, and some dependencies (`blake3`, `toml_edit`, ...) now require Rust edition 2024. Building with platform tools v1.57 avoids pinning each crate:
+
+- `cargo build-sbf --tools-version v1.57` builds `target/deploy/signalproof.so`.
+- `anchor idl build -o target/idl/signalproof.json -t target/types/signalproof.ts` writes the IDL the SDK loads.
+- `anchor build -- --tools-version v1.57` also builds the program, but then fails at the IDL step because the flag is passed there too.
+
+The committed `Cargo.lock` pins `anchor-lang` 0.32.3 and `solana-program` 2.3.0; both were pulled to newer major versions by `pythnet-sdk`, which accepts any version. Any `anchor` command in this folder switches the machine's active Solana CLI to 2.3.0; run `agave-install init <your version>` afterwards if you use another one elsewhere.
+
 ## Known limits / to verify on first build
 
 - `pythnet-sdk` (pulled by `pyth-solana-receiver-sdk`) accepts any `anchor-lang >= 0.28`, so a fresh resolve picks Anchor 1.x next to 0.32 and the program stops compiling. The committed `Cargo.lock` pins both to 0.32.3. If you regenerate it, run `cargo update -p anchor-lang@1.2.2 --precise 0.32.3` (use whatever 1.x version Cargo picked).
-- `cargo test` and `cargo clippy` pass on the host. `anchor build` (SBF) has not been run yet: do it first. The `PRO_COMPATIBLE_*` receiver programs exist on devnet.
+- `cargo test`, `cargo clippy` and the SBF build (`cargo build-sbf --tools-version v1.57`) pass. The program has not been deployed or exercised on devnet yet. The `PRO_COMPATIBLE_*` receiver programs exist on devnet.
 - The Firecrawl SDK (4.57) types accept `sources: ["web", "alexandria"]`, `domainTools` and `scrape({ alexandria })`. The DeFiLlama provider name and options in Alexandria were not checked against a live key: the first run's logs (`[tvl] ... data_path=`) show whether Alexandria or the fallback was used.
 - Devnet's clock can drift from real time. If entries fail with a stale-price error, raise `MAX_ENTRY_PRICE_AGE_SECS` a little.
 - DeFiLlama pages may not print a 7-day change for every protocol; the TVL agent then never trades for that asset (by design: it never estimates).
