@@ -21,7 +21,7 @@
 use anchor_lang::prelude::*;
 use pyth_solana_receiver_sdk::price_update::{PriceUpdateV2, VerificationLevel};
 
-declare_id!("GFjyE1Mz3oJE4cGg8nCPHR8PzkA4EaBAq9pRwkosHGXW");
+declare_id!("ADqryjTVeQtDyzhx4oTx8Kv4ryFnebAiwyvmSweZoYsh");
 
 /// Short so the agent cannot pick a stale price after the market has moved.
 const MAX_ENTRY_PRICE_AGE_SECS: u64 = 20;
