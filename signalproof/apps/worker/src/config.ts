@@ -50,7 +50,7 @@ export const env = {
   /** Pays for vault creation and permissionless closes. */
   operatorKeypairPath: () => expandHome(required("OPERATOR_KEYPAIR_PATH")),
   programId: () => required("PROGRAM_ID"),
-  closeWindowSecs: () => 120, // Must match CLOSE_WINDOW_SECS in the Anchor program.
+  closeWindowSecs: () => 15, // Must match CLOSE_WINDOW_SECS in the Anchor program.
   archiveMode: () => process.env.ARCHIVE_MODE ?? "local",
 };
 

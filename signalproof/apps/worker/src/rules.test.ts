@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  decideFromSentiment, decideFromTvl, isBlockedSource, isFresh, normalizeUrl,
-  parseSourceTime, pickSources, usdToE6
+  alexandriaOptions, decideFromSentiment, decideFromTvl, defillamaSlug, isBlockedSource, isFresh, normalizeUrl,
+  parseSourceTime, pickSources, tvlFromData, usdToE6
 } from "./rules.js";
 
 test("date-only source parses with day precision", () => {
@@ -91,4 +91,37 @@ test("usdToE6 converts and rejects invalid amounts", () => {
   assert.equal(usdToE6(1000), 1_000_000_000n);
   assert.equal(usdToE6(0.5), 500_000n);
   assert.throws(() => usdToE6(0));
+});
+
+test("tvlFromData prefers a reported change_7d", () => {
+  const r = tvlFromData({ name: "Jito", tvl: 2_000_000, change_1d: -0.4, change_7d: 6.25 });
+  assert.equal(r?.change7dPct, 6.25);
+  assert.equal(r?.change1dPct, -0.4);
+  assert.equal(r?.method, "reported change_7d");
+});
+
+test("tvlFromData computes 7d change from a daily series", () => {
+  const day = 86_400;
+  const last = 1_764_201_600; // 2025-11-27
+  const tvl = Array.from({ length: 10 }, (_, i) => ({ date: last - (9 - i) * day, totalLiquidityUSD: i === 9 ? 110 : 100 }));
+  const r = tvlFromData({ data: { tvl } });
+  assert.equal(r?.change7dPct, 10);
+  assert.equal(r?.tvlUsd, 110);
+});
+
+test("tvlFromData rejects series without a point near 7 days back", () => {
+  const last = 1_764_201_600;
+  assert.equal(tvlFromData({ tvl: [{ date: last - 20 * 86_400, tvl: 100 }, { date: last, tvl: 120 }] }), undefined);
+  assert.equal(tvlFromData({ nothing: true }), undefined);
+});
+
+test("alexandriaOptions fills the slug and refuses unknown required options", () => {
+  assert.deepEqual(alexandriaOptions({ options: [{ name: "protocol", required: true }] }, "jito"), { protocol: "jito" });
+  assert.deepEqual(alexandriaOptions({ next: { options: { slug: "orca" } }, options: [{ name: "slug", required: true }] }, "jito"), { slug: "orca" });
+  assert.equal(alexandriaOptions({ options: [{ name: "chain", required: true }] }, "jito"), undefined);
+});
+
+test("defillamaSlug reads /protocol/<slug>", () => {
+  assert.equal(defillamaSlug("https://defillama.com/protocol/jito"), "jito");
+  assert.equal(defillamaSlug("https://defillama.com/chain/solana"), undefined);
 });

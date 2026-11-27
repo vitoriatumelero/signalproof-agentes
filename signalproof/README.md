@@ -12,14 +12,15 @@ SignalProof is a Solana program plus an SDK that makes AI trading agents auditab
 |---|---|
 | Every position of a vault was opened by `execute_with_evidence`, which records the evidence hash in the same instruction (no separate intent, nothing leaks before execution, no hedging with unused intents). | That the sources are true, or that the agent "decided because of" them. This is an **audit trail**, not proof of reasoning. |
 | At most one open position per (vault, asset). | Anything the same agent does from **other wallets**. The promise is "everything **this vault** did". |
-| Entry price is read on-chain from a fresh, Full-verified Pyth update; never from arguments. | |
-| Every position closes at its fixed horizon. Anyone can close it with a Full-verified Pyth price published in `[close_due, close_due + 120s]`, so losers cannot be hidden or kept open. | |
+| Entry price is read on-chain from a Full-verified Pyth update at most 20 s old, with a confidence interval under 2% of price; never from arguments. | |
+| Every position closes at its fixed horizon. Anyone can close it with a Full-verified Pyth price published in `[close_due, close_due + 15s]`, so losers cannot be hidden or kept open, and the closer has almost no room to pick a price. | |
+| P&L is net of a fixed 0.30% round-trip cost (`PAPER_COST_BPS`), and losses are capped at the notional with the return capped to match. | That the cost matches a real fill on every asset. |
 | `sha256(evidence file) == evidence_hash` on-chain; each source also carries the SHA-256 of its full Markdown. | That evidence is permanently stored: the local archive must be **published** (see below). Irys/Arweave is a next step. |
 
 ## How Firecrawl is used
 
 - **News Sentiment Agent**: `firecrawl.search` with `sources: ["web", "alexandria"]` finds recent coverage of each asset; each article is read with `firecrawl.scrape` (Markdown + JSON extraction). The extraction scores sentiment, extracts the publication date and a supporting quote. A fixed rule (net sentiment ≥ threshold with ≥ 2 fresh sources) decides. Undated or stale articles are kept in the evidence but do not vote.
-- **TVL Momentum Agent**: `firecrawl.scrape` reads the protocol's DeFiLlama page and extracts the 7-day TVL change; a ±5% threshold decides.
+- **TVL Momentum Agent**: finds a DeFiLlama tool in **Alexandria** (`firecrawl.search` with `sources: ["alexandria"]`), runs it through `firecrawl.scrape({ alexandria })` and reads the 7-day TVL change from the structured data (a reported `change_7d`, or computed from the daily TVL series). If Alexandria has no usable DeFiLlama tool, it falls back to scraping the DeFiLlama page with JSON extraction. The path used (`data_path`) and the reason for any fallback are stored in the evidence. A ±5% threshold decides.
 - Social platforms (Telegram, X, Reddit, Discord, Meta, TikTok) are never read: their terms restrict scraping.
 - The full Markdown of every page the agent read is stored in the evidence, so a judge can open a trade and read exactly what the agent saw.
 
@@ -73,7 +74,7 @@ Schedule `agents` every 30–60 min and `close` every 5 min (cron, or a loop in 
 
 ## The public page
 
-`public/index.html` shows each vault (realized P&L, win rate, open/closed) and every trade. **Verify** downloads the evidence file, hashes it with `crypto.subtle`, reads the trade account straight from the Solana RPC, checks the owner is the SignalProof program, and compares bytes 48–80 (the `evidence_hash`). **Open** shows the decision, the rule, and every source with the full page the agent read. All untrusted text is rendered with `textContent`, and only http(s) links are clickable.
+`public/index.html` shows each vault (realized P&L, win rate, open/closed, trades without published evidence) and every trade. **Verify** downloads the evidence file, hashes it with `crypto.subtle`, reads the trade account straight from the Solana RPC, checks the owner and the account discriminator, decodes it and compares every value in the row (evidence hash, side, size, prices, P&L, cost, status) with the chain. **Verify totals** decodes the vault account, compares its totals and checks that the page lists all of its trades. `scoreboard.json` is only an index: anything that differs from the chain is flagged. If you change the `Trade` or `Vault` structs, update `decodeTrade` / `decodeVault` in the page. **Open** shows the decision, the rule, and every source with the full page the agent read. All untrusted text is rendered with `textContent`, and only http(s) links are clickable.
 
 ## Integrating your own agent
 
@@ -87,8 +88,10 @@ The operator creates the vault once with `createVault(agentPublicKey, label, sta
 
 ## Known limits / to verify on first build
 
-- Not compiled in the authoring environment. Run `anchor build` first and check that `anchor-lang 0.32.1` and `pyth-solana-receiver-sdk 1.2.0` (feature `pro-compatible`) resolve together; also confirm the `PRO_COMPATIBLE_*` constants exist in `@pythnetwork/pyth-solana-receiver`.
-- Confirm the Hermes endpoint (`hermes.pyth.network`) and that the Firecrawl SDK accepts `sources: ["web", "alexandria"]` with `domainTools`.
+- `pythnet-sdk` (pulled by `pyth-solana-receiver-sdk`) accepts any `anchor-lang >= 0.28`, so a fresh resolve picks Anchor 1.x next to 0.32 and the program stops compiling. The committed `Cargo.lock` pins both to 0.32.3. If you regenerate it, run `cargo update -p anchor-lang@1.2.2 --precise 0.32.3` (use whatever 1.x version Cargo picked).
+- `cargo test` and `cargo clippy` pass on the host. `anchor build` (SBF) has not been run yet: do it first. The `PRO_COMPATIBLE_*` receiver programs exist on devnet.
+- The Firecrawl SDK (4.57) types accept `sources: ["web", "alexandria"]`, `domainTools` and `scrape({ alexandria })`. The DeFiLlama provider name and options in Alexandria were not checked against a live key: the first run's logs (`[tvl] ... data_path=`) show whether Alexandria or the fallback was used.
+- Devnet's clock can drift from real time. If entries fail with a stale-price error, raise `MAX_ENTRY_PRICE_AGE_SECS` a little.
 - DeFiLlama pages may not print a 7-day change for every protocol; the TVL agent then never trades for that asset (by design: it never estimates).
-- Paper execution uses the Pyth price, not a DEX fill: no slippage or fees.
+- Paper execution uses the Pyth price, not a DEX fill. The fixed 0.30% cost approximates fees and slippage.
 - `npm run export` must run on the machine that holds `apps/worker/data/archive/`.

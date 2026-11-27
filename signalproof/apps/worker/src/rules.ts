@@ -150,6 +150,124 @@ export function decideFromTvl(change7dPct: number | null | undefined, params: Tv
   return undefined;
 }
 
+export interface TvlReading {
+  change7dPct: number;
+  change1dPct: number | null;
+  tvlUsd: number | null;
+  /** How the value was obtained, copied into the evidence. */
+  method: string;
+}
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+function findKey(data: unknown, pattern: RegExp, depth = 0): number | undefined {
+  if (depth > 6 || data === null || typeof data !== "object") return undefined;
+  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+    if (pattern.test(key) && isNum(value)) return value;
+  }
+  for (const value of Object.values(data as Record<string, unknown>)) {
+    const found = findKey(value, pattern, depth + 1);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+interface TvlPoint { date: number; tvl: number }
+
+function toUnix(value: unknown): number | undefined {
+  if (isNum(value)) return value > 1e12 ? Math.floor(value / 1000) : value;
+  if (typeof value === "string") {
+    const n = Number(value);
+    if (Number.isFinite(n) && value.trim() !== "") return toUnix(n);
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? Math.floor(ms / 1000) : undefined;
+  }
+  return undefined;
+}
+
+/** Longest array of {date, totalLiquidityUSD|tvl} points anywhere in the data. */
+function findTvlSeries(data: unknown, depth = 0): TvlPoint[] {
+  if (depth > 6 || data === null || typeof data !== "object") return [];
+  let best: TvlPoint[] = [];
+  if (Array.isArray(data)) {
+    const points = data
+      .map((p) => {
+        if (!p || typeof p !== "object") return undefined;
+        const o = p as Record<string, unknown>;
+        const date = toUnix(o.date ?? o.timestamp);
+        const tvl = o.totalLiquidityUSD ?? o.tvl ?? o.tvlUsd;
+        return date !== undefined && isNum(tvl) ? { date, tvl } : undefined;
+      })
+      .filter((p): p is TvlPoint => p !== undefined);
+    if (points.length >= 2) best = points;
+  }
+  for (const value of Object.values(data as Record<string, unknown>)) {
+    const series = findTvlSeries(value, depth + 1);
+    if (series.length > best.length) best = series;
+  }
+  return best;
+}
+
+/**
+ * Reads the 7-day TVL change from a structured DeFiLlama response. Uses a
+ * reported `change_7d` when present; otherwise computes it from a daily TVL
+ * series, requiring a point within 2 days of "7 days before the last point".
+ */
+export function tvlFromData(data: unknown): TvlReading | undefined {
+  const reported7d = findKey(data, /^change_?7d$/i);
+  if (reported7d !== undefined) {
+    return {
+      change7dPct: reported7d,
+      change1dPct: findKey(data, /^change_?1d$/i) ?? null,
+      tvlUsd: findKey(data, /^tvl(Usd)?$/i) ?? null,
+      method: "reported change_7d"
+    };
+  }
+  const series = [...findTvlSeries(data)].sort((a, b) => a.date - b.date);
+  const last = series[series.length - 1];
+  if (!last || last.tvl <= 0) return undefined;
+  const target = last.date - 7 * 86_400;
+  let base: TvlPoint | undefined;
+  for (const p of series) {
+    if (p.date <= last.date - 86_400 && (!base || Math.abs(p.date - target) < Math.abs(base.date - target))) base = p;
+  }
+  if (!base || base.tvl <= 0 || Math.abs(base.date - target) > 2 * 86_400) return undefined;
+  const change = Math.round(((last.tvl / base.tvl - 1) * 100) * 100) / 100;
+  return {
+    change7dPct: change,
+    change1dPct: null,
+    tvlUsd: last.tvl,
+    method: `computed from TVL series: ${new Date(base.date * 1000).toISOString().slice(0, 10)} -> ${new Date(last.date * 1000).toISOString().slice(0, 10)}`
+  };
+}
+
+/**
+ * Builds the options for an Alexandria call: keeps the tool's suggested
+ * options and fills a required slug/protocol/name/id field with `slug`.
+ * Returns undefined if a required option would stay empty.
+ */
+export function alexandriaOptions(
+  tool: { options?: Array<{ name: string; required?: boolean }>; next?: { options?: Record<string, unknown> } },
+  slug: string
+): Record<string, unknown> | undefined {
+  const options: Record<string, unknown> = { ...(tool.next?.options ?? {}) };
+  for (const opt of tool.options ?? []) {
+    if (options[opt.name] !== undefined) continue;
+    if (/slug|protocol|name|^id$/i.test(opt.name)) options[opt.name] = slug;
+    else if (opt.required) return undefined;
+  }
+  return options;
+}
+
+export function defillamaSlug(url: string): string | undefined {
+  try {
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    return parts[0] === "protocol" && parts[1] ? parts[1] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function usdToE6(usd: number): bigint {
   if (!Number.isFinite(usd) || usd <= 0) throw new Error(`Invalid USD amount: ${usd}`);
   return BigInt(Math.round(usd * 1_000_000));
