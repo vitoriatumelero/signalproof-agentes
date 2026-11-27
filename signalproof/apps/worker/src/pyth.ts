@@ -10,8 +10,8 @@ function hermesEndpoint(path: string, ids: string[]): string {
 }
 
 async function fetchUpdates(url: string): Promise<PythHermesResponse> {
-  // The public Hermes endpoint works without a key (rate-limited). If you use a
-  // provider that requires one, set PYTH_API_KEY.
+  // Since the Pyth Core upgrade (Aug 26, 2026) Hermes requires PYTH_API_KEY for
+  // signed updates; without it every request returns 401.
   const headers: Record<string, string> = env.pythApiKey() ? { Authorization: `Bearer ${env.pythApiKey()}` } : {};
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
   if (!response.ok) {

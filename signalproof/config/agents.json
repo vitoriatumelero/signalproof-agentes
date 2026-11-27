@@ -1,10 +1,40 @@
 {
   "assets": [
-    { "symbol": "JUP", "name": "Jupiter", "feedId": "", "newsQuery": "Jupiter Exchange JUP Solana", "defillamaUrl": "https://defillama.com/protocol/jupiter" },
-    { "symbol": "JTO", "name": "Jito", "feedId": "", "newsQuery": "Jito JTO Solana", "defillamaUrl": "https://defillama.com/protocol/jito" },
-    { "symbol": "RAY", "name": "Raydium", "feedId": "", "newsQuery": "Raydium RAY Solana", "defillamaUrl": "https://defillama.com/protocol/raydium" },
-    { "symbol": "ORCA", "name": "Orca", "feedId": "", "newsQuery": "Orca ORCA Solana DEX", "defillamaUrl": "https://defillama.com/protocol/orca" },
-    { "symbol": "DRIFT", "name": "Drift", "feedId": "", "newsQuery": "Drift Protocol DRIFT Solana", "defillamaUrl": "https://defillama.com/protocol/drift" }
+    {
+      "symbol": "JUP",
+      "name": "Jupiter",
+      "feedId": "0a0408d619e9380abad35060f9192039ed5042fa6f82301d0e48bb52be830996",
+      "newsQuery": "Jupiter Exchange JUP Solana",
+      "defillamaUrl": "https://defillama.com/protocol/jupiter"
+    },
+    {
+      "symbol": "JTO",
+      "name": "Jito",
+      "feedId": "b43660a5f790c69354b0729a5ef9d50d68f1df92107540210b9cccba1f947cc2",
+      "newsQuery": "Jito JTO Solana",
+      "defillamaUrl": "https://defillama.com/protocol/jito"
+    },
+    {
+      "symbol": "RAY",
+      "name": "Raydium",
+      "feedId": "91568baa8beb53db23eb3fb7f22c6e8bd303d103919e19733f2bb642d3e7987a",
+      "newsQuery": "Raydium RAY Solana",
+      "defillamaUrl": "https://defillama.com/protocol/raydium"
+    },
+    {
+      "symbol": "ORCA",
+      "name": "Orca",
+      "feedId": "37505261e557e251290b8c8899453064e8d760ed5c65a779726f2490980da74c",
+      "newsQuery": "Orca ORCA Solana DEX",
+      "defillamaUrl": "https://defillama.com/protocol/orca"
+    },
+    {
+      "symbol": "DRIFT",
+      "name": "Drift",
+      "feedId": "5c1690b27bb02446db17cdda13ccc2c1d609ad6d2ef5bf4983a85ea8b6f19d07",
+      "newsQuery": "Drift Protocol DRIFT Solana",
+      "defillamaUrl": "https://defillama.com/protocol/drift"
+    }
   ],
   "agents": [
     {
@@ -15,7 +45,12 @@
       "startingCashUsd": 10000,
       "notionalUsd": 1000,
       "horizonSecs": 7200,
-      "params": { "maxSources": 3, "maxSourceAgeHours": 72, "minSources": 2, "scoreThreshold": 1.0 }
+      "params": {
+        "maxSources": 3,
+        "maxSourceAgeHours": 72,
+        "minSources": 2,
+        "scoreThreshold": 1.0
+      }
     },
     {
       "id": "tvl",
@@ -25,7 +60,9 @@
       "startingCashUsd": 10000,
       "notionalUsd": 1000,
       "horizonSecs": 21600,
-      "params": { "change7dThresholdPct": 5 }
+      "params": {
+        "change7dThresholdPct": 5
+      }
     }
   ]
 }

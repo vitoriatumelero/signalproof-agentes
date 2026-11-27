@@ -4,7 +4,7 @@
 // path used is recorded in the evidence. A fixed 7-day threshold decides.
 import crypto from "node:crypto";
 import type { AgentConfig, AssetConfig } from "../config.js";
-import { findAlexandriaTools, runAlexandria, scrapeAsEvidence } from "../firecrawl.js";
+import { alexandriaToolContract, findAlexandriaTools, runAlexandria, scrapeAsEvidence, type AlexandriaTool } from "../firecrawl.js";
 import { alexandriaOptions, decideFromTvl, defillamaSlug, tvlFromData } from "../rules.js";
 import type { SignalProofClient } from "../sdk.js";
 import type { EvidenceSource } from "../types.js";
@@ -39,14 +39,32 @@ interface Reading {
   alexandria: Record<string, unknown>;
 }
 
+/** Discovers the DeFiLlama protocol tool once per run (same for every asset). */
+let toolLookup: Promise<AlexandriaTool | string> | undefined;
+function defillamaTool(): Promise<AlexandriaTool | string> {
+  toolLookup ??= (async () => {
+    const tools = await findAlexandriaTools("DeFiLlama protocol TVL history");
+    const llama = tools.filter((t) => /llama/i.test(t.provider));
+    // Prefer the single-protocol capability (details + TVL history by slug).
+    const found = llama.find((t) => /(^|\/)protocol$/.test(t.capability)) ?? llama[0];
+    if (!found) return `no DeFiLlama tool in Alexandria (found: ${tools.map((t) => `${t.provider}/${t.capability}`).join(", ") || "none"})`;
+    // Search results are compact; the full contract carries the option names.
+    return (await alexandriaToolContract(found.provider, found.capability)) ?? found;
+  })();
+  return toolLookup;
+}
+
 async function readViaAlexandria(asset: AssetConfig): Promise<Reading | string> {
   const slug = defillamaSlug(asset.defillamaUrl);
   if (!slug) return "no DeFiLlama slug in defillamaUrl";
-  const tools = await findAlexandriaTools(`DeFiLlama protocol TVL history ${asset.name}`);
-  const tool = tools.find((t) => /llama/i.test(t.provider));
-  if (!tool) return `no DeFiLlama tool in Alexandria (found: ${tools.map((t) => `${t.provider}/${t.capability}`).join(", ") || "none"})`;
+  const tool = await defillamaTool();
+  if (typeof tool === "string") return tool;
   const options = alexandriaOptions(tool, slug);
   if (!options) return `cannot fill required options of ${tool.provider}/${tool.capability}`;
+  const optionNames = new Set((tool.options ?? []).map((o) => o.name));
+  // Enough daily points for a 7-day change, and no token breakdown, to keep the evidence small.
+  if (optionNames.has("history_limit")) options.history_limit = 14;
+  if (optionNames.has("token_limit")) options.token_limit = 0;
 
   const result = await runAlexandria({ provider: tool.provider, capability: tool.capability, options });
   const reading = tvlFromData(result.data);
@@ -100,7 +118,8 @@ export async function runTvlAgent(agent: AgentConfig, asset: AssetConfig, feedId
     reading = await readViaPage(asset, `Alexandria error: ${(error as Error).message}`);
   }
   const path = String(reading.source.extracted.data_path);
-  console.log(`[tvl] ${asset.symbol} data_path=${path} change7d=${reading.change7d ?? "n/a"}`);
+  const why = reading.source.extracted.alexandria_fallback_reason;
+  console.log(`[tvl] ${asset.symbol} data_path=${path} change7d=${reading.change7d ?? "n/a"}${why ? ` (fallback: ${why})` : ""}`);
 
   const decision = decideFromTvl(reading.change7d, { change7dThresholdPct: agent.params.change7dThresholdPct ?? 5 });
   if (!decision) return { asset: asset.symbol, outcome: "no-signal", detail: `7d TVL change: ${reading.change7d ?? "not shown"} (${path})` };

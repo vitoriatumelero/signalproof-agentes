@@ -195,7 +195,7 @@ function findTvlSeries(data: unknown, depth = 0): TvlPoint[] {
         if (!p || typeof p !== "object") return undefined;
         const o = p as Record<string, unknown>;
         const date = toUnix(o.date ?? o.timestamp);
-        const tvl = o.totalLiquidityUSD ?? o.tvl ?? o.tvlUsd;
+        const tvl = o.totalLiquidityUSD ?? o.tvl_usd ?? o.tvl ?? o.tvlUsd;
         return date !== undefined && isNum(tvl) ? { date, tvl } : undefined;
       })
       .filter((p): p is TvlPoint => p !== undefined);
@@ -219,7 +219,7 @@ export function tvlFromData(data: unknown): TvlReading | undefined {
     return {
       change7dPct: reported7d,
       change1dPct: findKey(data, /^change_?1d$/i) ?? null,
-      tvlUsd: findKey(data, /^tvl(Usd)?$/i) ?? null,
+      tvlUsd: findKey(data, /^tvl(_?usd)?$/i) ?? null,
       method: "reported change_7d"
     };
   }
@@ -250,7 +250,9 @@ export function alexandriaOptions(
   tool: { options?: Array<{ name: string; required?: boolean }>; next?: { options?: Record<string, unknown> } },
   slug: string
 ): Record<string, unknown> | undefined {
-  const options: Record<string, unknown> = { ...(tool.next?.options ?? {}) };
+  const declared = new Set((tool.options ?? []).map((o) => o.name));
+  const suggested = Object.entries(tool.next?.options ?? {}).filter(([name]) => declared.size === 0 || declared.has(name));
+  const options: Record<string, unknown> = Object.fromEntries(suggested);
   for (const opt of tool.options ?? []) {
     if (options[opt.name] !== undefined) continue;
     if (/slug|protocol|name|^id$/i.test(opt.name)) options[opt.name] = slug;

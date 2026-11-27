@@ -125,3 +125,18 @@ test("defillamaSlug reads /protocol/<slug>", () => {
   assert.equal(defillamaSlug("https://defillama.com/protocol/jito"), "jito");
   assert.equal(defillamaSlug("https://defillama.com/chain/solana"), undefined);
 });
+
+test("tvlFromData reads the Alexandria defillama-com/crypto/protocol shape (tvl_usd, newest first)", () => {
+  const day = 86_400;
+  const now = 1_764_201_600;
+  const tvl_history = Array.from({ length: 14 }, (_, i) => ({ date: now - i * day, tvl_usd: i === 0 ? 95 : 100 }));
+  const r = tvlFromData({ slug: "jito", tvl_usd: 95, tvl_history });
+  assert.equal(r?.change7dPct, -5);
+  assert.equal(r?.tvlUsd, 95);
+  assert.match(r?.method ?? "", /computed from TVL series/);
+});
+
+test("alexandriaOptions drops suggested options the tool does not declare", () => {
+  const tool = { options: [{ name: "slug", required: true }, { name: "history_limit" }], next: { options: { providers: ["x"], level: "tools", history_limit: 5 } } };
+  assert.deepEqual(alexandriaOptions(tool, "jito"), { history_limit: 5, slug: "jito" });
+});
