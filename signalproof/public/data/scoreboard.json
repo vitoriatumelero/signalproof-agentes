@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T15:55:44.565Z",
+  "generatedAt": "2026-11-28T21:40:44.659Z",
   "cluster": "devnet",
   "rpcUrl": "https://api.devnet.solana.com",
   "programId": "ADqryjTVeQtDyzhx4oTx8Kv4ryFnebAiwyvmSweZoYsh",
@@ -10,13 +10,13 @@
       "label": "News Sentiment Agent",
       "strategy": "news-sentiment",
       "startingCashUsd": 10000,
-      "cashUsd": 8000,
-      "realizedPnlUsd": 0,
+      "cashUsd": 9986.951514,
+      "realizedPnlUsd": -13.048486,
       "tradeCount": 2,
-      "openCount": 2,
-      "closedCount": 0,
+      "openCount": 0,
+      "closedCount": 2,
       "missingEvidenceCount": 0,
-      "winRatePct": null
+      "winRatePct": 0
     },
     {
       "address": "GNiFBFwadmSdnWHS3FBtvajEZP6YwbZooTGu33rPsrSA",
@@ -44,15 +44,15 @@
       "feedId": "ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace",
       "direction": "short",
       "notionalUsd": 1000,
-      "costUsd": null,
+      "costUsd": 3,
       "entryPrice": 1643.6162014000001,
-      "exitPrice": null,
+      "exitPrice": 1648.17514607,
       "openedAt": 1795880378,
       "openedSlot": 527275317,
       "closeDue": 1795887578,
-      "status": "open",
-      "pnlUsd": null,
-      "returnPct": null,
+      "status": "closed",
+      "pnlUsd": -5.773728,
+      "returnPct": -0.57,
       "vaultLabel": "News Sentiment Agent"
     },
     {
@@ -65,15 +65,15 @@
       "feedId": "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43",
       "direction": "short",
       "notionalUsd": 1000,
-      "costUsd": null,
+      "costUsd": 3,
       "entryPrice": 59207.06616876,
-      "exitPrice": null,
+      "exitPrice": 59460.16210351,
       "openedAt": 1795880343,
       "openedSlot": 527275174,
       "closeDue": 1795887543,
-      "status": "open",
-      "pnlUsd": null,
-      "returnPct": null,
+      "status": "closed",
+      "pnlUsd": -7.274758,
+      "returnPct": -0.72,
       "vaultLabel": "News Sentiment Agent"
     }
   ]
