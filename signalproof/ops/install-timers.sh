@@ -10,6 +10,10 @@
 #
 # Defaults fit a 1,000-credit Firecrawl plan for about two days: one TVL run
 # costs ~10 credits, one news run ~85. Closing positions uses no Firecrawl credits.
+#
+# After each export, ops/publish-if-changed.sh redeploys public/ to Vercel when
+# the scoreboard changed (only if public/ is linked with `vercel link`).
+# Set PUBLISH=0 to install without it.
 # Logs: journalctl --user -u 'signalproof-*' -f
 set -euo pipefail
 
@@ -36,6 +40,8 @@ TVL_EVERY="${TVL_EVERY:-*-*-* 00/2:00:00}"
 NEWS_EVERY="${NEWS_EVERY:-*-*-* 00/12:15:00}"
 CLOSE_EVERY="${CLOSE_EVERY:-*:0/5}"
 EXPORT="$FLOCK /tmp/signalproof-export.lock $NPM run export"
+PUBLISH="${PUBLISH:-1}"
+PUBLISH_CMD="$FLOCK /tmp/signalproof-publish.lock $ROOT/ops/publish-if-changed.sh"
 
 mkdir -p "$UNIT_DIR"
 
@@ -52,6 +58,7 @@ Environment=PATH=$NODE_DIR:/usr/local/bin:/usr/bin:/bin
 ${3:+Environment=AGENT=$3}
 ExecStart=$4
 ExecStartPost=$EXPORT
+$([[ "$PUBLISH" == "1" ]] && echo "ExecStartPost=$PUBLISH_CMD")
 TimeoutStartSec=25min
 EOF
 }
