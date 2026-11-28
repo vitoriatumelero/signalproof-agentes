@@ -10,12 +10,20 @@ export const AGENTS_PATH = path.join(ROOT, "config", "agents.json");
 export const IDL_PATH = path.join(ROOT, "target", "idl", "signalproof.json");
 export const PUBLIC_DIR = path.join(ROOT, "public");
 
+/** Where the TVL agent reads this asset's TVL: one DeFiLlama protocol, or a whole chain. */
+export type TvlSource = { kind: "protocol"; slug: string } | { kind: "chain"; chain: string };
+
 export interface AssetConfig {
   symbol: string;
   name: string;
   feedId: string;
   newsQuery: string;
-  defillamaUrl: string;
+  /** Agent ids that trade this asset. Omitted = every agent. */
+  agents?: string[];
+  /** Required for assets the TVL agent trades. */
+  tvl?: TvlSource;
+  /** DeFiLlama page, used only if Alexandria is unavailable. */
+  defillamaUrl?: string;
 }
 
 export type Strategy = "news-sentiment" | "tvl-momentum";
@@ -62,6 +70,10 @@ export function loadAgentsFile(): AgentsFile {
   const file = JSON.parse(fs.readFileSync(AGENTS_PATH, "utf8")) as AgentsFile;
   if (!Array.isArray(file.assets) || file.assets.length === 0) throw new Error("config/agents.json has no assets");
   if (!Array.isArray(file.agents) || file.agents.length === 0) throw new Error("config/agents.json has no agents");
+  for (const asset of file.assets) {
+    const tvlAgents = file.agents.filter((a) => a.strategy === "tvl-momentum" && (!asset.agents || asset.agents.includes(a.id)));
+    if (tvlAgents.length > 0 && !asset.tvl) throw new Error(`${asset.symbol}: traded by a TVL agent but has no "tvl" source`);
+  }
   for (const agent of file.agents) {
     if (agent.strategy !== "news-sentiment" && agent.strategy !== "tvl-momentum") {
       throw new Error(`${agent.id}: unknown strategy ${agent.strategy}`);

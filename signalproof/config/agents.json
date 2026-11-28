@@ -1,10 +1,62 @@
 {
   "assets": [
-    { "symbol": "JUP", "name": "Jupiter", "feedId": "", "newsQuery": "Jupiter Exchange JUP Solana", "defillamaUrl": "https://defillama.com/protocol/jupiter" },
-    { "symbol": "JTO", "name": "Jito", "feedId": "", "newsQuery": "Jito JTO Solana", "defillamaUrl": "https://defillama.com/protocol/jito" },
-    { "symbol": "RAY", "name": "Raydium", "feedId": "", "newsQuery": "Raydium RAY Solana", "defillamaUrl": "https://defillama.com/protocol/raydium" },
-    { "symbol": "ORCA", "name": "Orca", "feedId": "", "newsQuery": "Orca ORCA Solana DEX", "defillamaUrl": "https://defillama.com/protocol/orca" },
-    { "symbol": "DRIFT", "name": "Drift", "feedId": "", "newsQuery": "Drift Protocol DRIFT Solana", "defillamaUrl": "https://defillama.com/protocol/drift" }
+    {
+      "symbol": "SOL",
+      "name": "Solana",
+      "feedId": "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d",
+      "newsQuery": "Solana SOL price",
+      "agents": [
+        "news",
+        "tvl"
+      ],
+      "tvl": {
+        "kind": "chain",
+        "chain": "Solana"
+      },
+      "defillamaUrl": "https://defillama.com/chain/solana"
+    },
+    {
+      "symbol": "JITOSOL",
+      "name": "Jito Staked SOL",
+      "feedId": "67be9f519b95cf24338801051f9a808eff0a578ccb388db73b7f6fe1de019ffb",
+      "newsQuery": "Jito JitoSOL liquid staking Solana",
+      "agents": [
+        "news",
+        "tvl"
+      ],
+      "tvl": {
+        "kind": "protocol",
+        "slug": "jito"
+      },
+      "defillamaUrl": "https://defillama.com/protocol/jito"
+    },
+    {
+      "symbol": "BTC",
+      "name": "Bitcoin",
+      "feedId": "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43",
+      "newsQuery": "Bitcoin BTC price",
+      "agents": [
+        "news"
+      ]
+    },
+    {
+      "symbol": "ETH",
+      "name": "Ethereum",
+      "feedId": "ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace",
+      "newsQuery": "Ethereum ETH price",
+      "agents": [
+        "news"
+      ]
+    },
+    {
+      "symbol": "PYTH",
+      "name": "Pyth Network",
+      "feedId": "0bbf28e9a841a1cc788f6a361b17ca072d0ea3098a1e5df1c3922d06719579ff",
+      "newsQuery": "Pyth Network PYTH token",
+      "agents": [
+        "news"
+      ]
+    }
   ],
   "agents": [
     {
@@ -15,7 +67,12 @@
       "startingCashUsd": 10000,
       "notionalUsd": 1000,
       "horizonSecs": 7200,
-      "params": { "maxSources": 3, "maxSourceAgeHours": 72, "minSources": 2, "scoreThreshold": 1.0 }
+      "params": {
+        "maxSources": 3,
+        "maxSourceAgeHours": 72,
+        "minSources": 2,
+        "scoreThreshold": 1.0
+      }
     },
     {
       "id": "tvl",
@@ -25,7 +82,9 @@
       "startingCashUsd": 10000,
       "notionalUsd": 1000,
       "horizonSecs": 21600,
-      "params": { "change7dThresholdPct": 5 }
+      "params": {
+        "change7dThresholdPct": 5
+      }
     }
   ]
 }

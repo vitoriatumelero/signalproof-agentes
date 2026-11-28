@@ -1,0 +1,37 @@
+{
+  "generatedAt": "2026-11-28T00:01:03.503Z",
+  "cluster": "devnet",
+  "rpcUrl": "https://api.devnet.solana.com",
+  "programId": "ADqryjTVeQtDyzhx4oTx8Kv4ryFnebAiwyvmSweZoYsh",
+  "vaults": [
+    {
+      "address": "ELgxjDV9rSWtYcxCEVasdqDAzWBoU1QYoSBNNEQkoukg",
+      "agent": "CfWkUEgKycDT7UeWcBuUFtjr7u2XqddwhATLj8sWmE43",
+      "label": "News Sentiment Agent",
+      "strategy": "news-sentiment",
+      "startingCashUsd": 10000,
+      "cashUsd": 10000,
+      "realizedPnlUsd": 0,
+      "tradeCount": 0,
+      "openCount": 0,
+      "closedCount": 0,
+      "missingEvidenceCount": 0,
+      "winRatePct": null
+    },
+    {
+      "address": "GNiFBFwadmSdnWHS3FBtvajEZP6YwbZooTGu33rPsrSA",
+      "agent": "EEKDo1rKWcTonk2CR2NiePtdiBfcTpVsKNww9ywYGDpA",
+      "label": "TVL Momentum Agent",
+      "strategy": "tvl-momentum",
+      "startingCashUsd": 10000,
+      "cashUsd": 10000,
+      "realizedPnlUsd": 0,
+      "tradeCount": 0,
+      "openCount": 0,
+      "closedCount": 0,
+      "missingEvidenceCount": 0,
+      "winRatePct": null
+    }
+  ],
+  "trades": []
+}

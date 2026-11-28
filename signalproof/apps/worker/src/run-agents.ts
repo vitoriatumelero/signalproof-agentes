@@ -24,7 +24,7 @@ async function main(): Promise<void> {
     console.log(`\n=== ${agent.label} (${agent.id}) | vault ${client.vaultPda().toBase58()} | cash $${(Number(vault.cashUsdE6.toString()) / 1e6).toFixed(2)}`);
     const results: AgentRunResult[] = [];
 
-    for (const asset of assets) {
+    for (const asset of assets.filter((a) => !a.agents || a.agents.includes(agent.id))) {
       let feedId: string;
       try {
         feedId = assertFeedId(asset.feedId, asset.symbol);

@@ -19,7 +19,7 @@ SignalProof is a Solana program plus an SDK that makes AI trading agents auditab
 
 ## How Firecrawl is used
 
-- **News Sentiment Agent**: `firecrawl.search` with `sources: ["web", "alexandria"]` finds recent coverage of each asset; each article is read with `firecrawl.scrape` (Markdown + JSON extraction). The extraction scores sentiment, extracts the publication date and a supporting quote. A fixed rule (net sentiment ≥ threshold with ≥ 2 fresh sources) decides. Undated or stale articles are kept in the evidence but do not vote.
+- **News Sentiment Agent**: `firecrawl.search` with `sources: ["news", "alexandria"]` and `tbs: "qdr:w"` finds last week's coverage of each asset; each article is read with `firecrawl.scrape` (Markdown + JSON extraction). The extraction scores sentiment, extracts the publication date and a supporting quote. A fixed rule (net sentiment ≥ threshold with ≥ 2 fresh sources) decides. Undated or stale articles are kept in the evidence but do not vote.
 - **TVL Momentum Agent**: finds a DeFiLlama tool in **Alexandria** (`firecrawl.search` with `sources: ["alexandria"]`), runs it through `firecrawl.scrape({ alexandria })` and reads the 7-day TVL change from the structured data (a reported `change_7d`, or computed from the daily TVL series). If Alexandria has no usable DeFiLlama tool, it falls back to scraping the DeFiLlama page with JSON extraction. The path used (`data_path`) and the reason for any fallback are stored in the evidence. A ±5% threshold decides.
 - Social platforms (Telegram, X, Reddit, Discord, Meta, TikTok) are never read: their terms restrict scraping.
 - The full Markdown of every page the agent read is stored in the evidence, so a judge can open a trade and read exactly what the agent saw.
@@ -37,7 +37,7 @@ public/index.html           Static scoreboard with in-browser verification
 
 ## Setup (Devnet)
 
-Prerequisites: Node 20+, Rust, Solana CLI, Anchor CLI 0.32.1, a Firecrawl API key.
+Prerequisites: Node 20+, Rust, Solana CLI, Anchor CLI 0.32.1, a Firecrawl API key and a **Pyth API key** (Hermes requires one since the Pyth Core upgrade of Aug 26, 2026; get it at Pyth Terminal, free trial included).
 
 ```bash
 npm install
@@ -72,7 +72,7 @@ npx serve public                # or deploy /public to Vercel/Netlify
 npm test                        # decision-rule unit tests
 ```
 
-Schedule `agents` every 30–60 min and `close` every 5 min (cron, or a loop in a terminal). Default horizons are 2 h (news) and 6 h (TVL) so the demo has closed trades; change `horizonSecs` (15 min – 7 days) in `config/agents.json`.
+Schedule them with `ops/install-timers.sh` (systemd user timers, Linux): the TVL agent every 2 h, the news agent every 12 h and the closer every 5 min, each followed by `npm run export`. These defaults fit a 1,000-credit Firecrawl plan for about two days (a TVL run costs ~10 credits, a news run ~85); override them with `TVL_EVERY`, `NEWS_EVERY` and `CLOSE_EVERY` (systemd `OnCalendar` syntax). Logs: `journalctl --user -u 'signalproof-*' -f`. Remove with `ops/install-timers.sh --uninstall`. Timers stop when you log out unless lingering is on (`loginctl enable-linger $USER`). Default horizons are 2 h (news) and 6 h (TVL) so the demo has closed trades; change `horizonSecs` (15 min – 7 days) in `config/agents.json`.
 
 ## The public page
 
@@ -102,7 +102,8 @@ The committed `Cargo.lock` pins `anchor-lang` 0.32.3 and `solana-program` 2.3.0;
 
 - `pythnet-sdk` (pulled by `pyth-solana-receiver-sdk`) accepts any `anchor-lang >= 0.28`, so a fresh resolve picks Anchor 1.x next to 0.32 and the program stops compiling. The committed `Cargo.lock` pins both to 0.32.3. If you regenerate it, run `cargo update -p anchor-lang@1.2.2 --precise 0.32.3` (use whatever 1.x version Cargo picked).
 - `cargo test`, `cargo clippy` and the SBF build (`cargo build-sbf --tools-version v1.57`) pass. The program has not been deployed or exercised on devnet yet. The `PRO_COMPATIBLE_*` receiver programs exist on devnet.
-- The Firecrawl SDK (4.57) types accept `sources: ["web", "alexandria"]`, `domainTools` and `scrape({ alexandria })`. The DeFiLlama provider name and options in Alexandria were not checked against a live key: the first run's logs (`[tvl] ... data_path=`) show whether Alexandria or the fallback was used.
+- The TVL agent uses Alexandria's `defillama-com/crypto/protocol` (options `slug`, `history_limit`, `token_limit`), checked with a live key. The log line `[tvl] ... data_path=` shows the path used and, on fallback, why.
+- Firecrawl calls are spaced by `FIRECRAWL_MIN_INTERVAL_MS` (default 6.5 s) and retried once on a rate-limit error. A full `npm run agents` pass therefore takes a few minutes.
 - Devnet's clock can drift from real time. If entries fail with a stale-price error, raise `MAX_ENTRY_PRICE_AGE_SECS` a little.
 - DeFiLlama pages may not print a 7-day change for every protocol; the TVL agent then never trades for that asset (by design: it never estimates).
 - Paper execution uses the Pyth price, not a DEX fill. The fixed 0.30% cost approximates fees and slippage.
