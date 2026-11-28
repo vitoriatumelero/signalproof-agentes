@@ -6,7 +6,7 @@
 #   ops/install-timers.sh --uninstall stop and remove
 #
 # Schedules (systemd OnCalendar syntax) can be overridden:
-#   TVL_EVERY="*-*-* 00/2:00:00" NEWS_EVERY="*-*-* 00/12:15:00" CLOSE_EVERY="*:0/5" ops/install-timers.sh
+#   TVL_EVERY="*-*-* 00/6:00:00" NEWS_EVERY="*-*-* 00/12:15:00" CLOSE_EVERY="*:0/5" ops/install-timers.sh
 #
 # Defaults fit a 1,000-credit Firecrawl plan for about two days: one TVL run
 # costs ~10 credits, one news run ~85. Closing positions uses no Firecrawl credits.
@@ -36,7 +36,7 @@ FLOCK="$(command -v flock)" || { echo "flock not found (util-linux)" >&2; exit 1
 NODE_DIR="$(dirname "$(command -v node)")"
 [[ -f "$ROOT/apps/worker/.env" ]] || { echo "Missing $ROOT/apps/worker/.env" >&2; exit 1; }
 
-TVL_EVERY="${TVL_EVERY:-*-*-* 00/2:00:00}"
+TVL_EVERY="${TVL_EVERY:-*-*-* 00/6:00:00}"
 NEWS_EVERY="${NEWS_EVERY:-*-*-* 00/12:15:00}"
 CLOSE_EVERY="${CLOSE_EVERY:-*:0/5}"
 EXPORT="$FLOCK /tmp/signalproof-export.lock $NPM run export"
