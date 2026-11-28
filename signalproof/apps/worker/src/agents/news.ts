@@ -71,7 +71,13 @@ export async function runNewsAgent(agent: AgentConfig, asset: AssetConfig, feedI
     minSources: agent.params.minSources ?? 2,
     scoreThreshold: agent.params.scoreThreshold ?? 1
   });
-  const summary = signals.map((s) => `${s.sentiment}${s.mentionsAsset ? "" : "(excluded)"}`).join(", ");
+  const summary = sources
+    .map((src, i) => {
+      const x = src.extracted as Record<string, any>;
+      const why = x.counted_in_decision ? "" : `(excluded: ${x.excluded_reason ?? "does not mention asset"})`;
+      return `${signals[i]?.sentiment ?? "?"}${why}`;
+    })
+    .join(", ");
   if (!decision) return { asset: asset.symbol, outcome: "no-signal", detail: `signals: ${summary || "none"}` };
 
   const manifest = buildManifest({ agent, client, asset, feedId, decision, sources, calls, alexandriaTools: search.tools });

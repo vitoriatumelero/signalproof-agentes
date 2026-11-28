@@ -68,10 +68,10 @@
       "notionalUsd": 1000,
       "horizonSecs": 7200,
       "params": {
-        "maxSources": 3,
-        "maxSourceAgeHours": 72,
+        "maxSources": 4,
+        "maxSourceAgeHours": 168,
         "minSources": 2,
-        "scoreThreshold": 1.0
+        "scoreThreshold": 0.8
       }
     },
     {
@@ -83,7 +83,7 @@
       "notionalUsd": 1000,
       "horizonSecs": 21600,
       "params": {
-        "change7dThresholdPct": 5
+        "change7dThresholdPct": 3
       }
     }
   ]
