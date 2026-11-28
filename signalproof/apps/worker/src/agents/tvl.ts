@@ -1,11 +1,13 @@
-// TVL Momentum Agent: reads the protocol's TVL from DeFiLlama through Firecrawl
-// Alexandria (structured provider data). If Alexandria has no usable DeFiLlama
-// tool, it falls back to scraping the DeFiLlama page with JSON extraction. The
-// path used is recorded in the evidence. A fixed 7-day threshold decides.
+// TVL Momentum Agent: reads TVL from DeFiLlama through Firecrawl Alexandria
+// (structured provider data): one protocol (`crypto/protocol`, by slug) or a
+// whole chain (`crypto/chain_tvl_history`), as set in the asset's `tvl` source.
+// If Alexandria is unavailable, it falls back to scraping the DeFiLlama page
+// with JSON extraction. The path used is recorded in the evidence. A fixed
+// 7-day threshold decides.
 import crypto from "node:crypto";
-import type { AgentConfig, AssetConfig } from "../config.js";
+import type { AgentConfig, AssetConfig, TvlSource } from "../config.js";
 import { alexandriaToolContract, findAlexandriaTools, runAlexandria, scrapeAsEvidence, type AlexandriaTool } from "../firecrawl.js";
-import { alexandriaOptions, decideFromTvl, defillamaSlug, tvlFromData } from "../rules.js";
+import { alexandriaOptions, decideFromTvl, tvlFromData } from "../rules.js";
 import type { SignalProofClient } from "../sdk.js";
 import type { EvidenceSource } from "../types.js";
 import { buildManifest, trade, type AgentRunResult } from "./common.js";
@@ -39,39 +41,53 @@ interface Reading {
   alexandria: Record<string, unknown>;
 }
 
-/** Discovers the DeFiLlama protocol tool once per run (same for every asset). */
-let toolLookup: Promise<AlexandriaTool | string> | undefined;
-function defillamaTool(): Promise<AlexandriaTool | string> {
-  toolLookup ??= (async () => {
-    const tools = await findAlexandriaTools("DeFiLlama protocol TVL history");
-    const llama = tools.filter((t) => /llama/i.test(t.provider));
-    // Prefer the single-protocol capability (details + TVL history by slug).
-    const found = llama.find((t) => /(^|\/)protocol$/.test(t.capability)) ?? llama[0];
-    if (!found) return `no DeFiLlama tool in Alexandria (found: ${tools.map((t) => `${t.provider}/${t.capability}`).join(", ") || "none"})`;
-    // Search results are compact; the full contract carries the option names.
-    return (await alexandriaToolContract(found.provider, found.capability)) ?? found;
-  })();
-  return toolLookup;
+/** Capability that serves each kind of TVL source. */
+const CAPABILITY: Record<TvlSource["kind"], RegExp> = {
+  protocol: /(^|\/)protocol$/,
+  chain: /(^|\/)chain_tvl_history$/
+};
+
+/** One catalogue search per run; one contract lookup per capability. */
+let searchOnce: Promise<AlexandriaTool[]> | undefined;
+const contracts = new Map<string, Promise<AlexandriaTool | undefined>>();
+
+async function defillamaTool(kind: TvlSource["kind"]): Promise<AlexandriaTool | string> {
+  searchOnce ??= findAlexandriaTools("DeFiLlama protocol and chain TVL history", 10);
+  const tools = await searchOnce;
+  const found = tools.find((t) => /llama/i.test(t.provider) && CAPABILITY[kind].test(t.capability));
+  if (!found) return `no DeFiLlama ${kind} TVL tool in Alexandria (found: ${tools.map((t) => `${t.provider}/${t.capability}`).join(", ") || "none"})`;
+  const key = `${found.provider}/${found.capability}`;
+  if (!contracts.has(key)) contracts.set(key, alexandriaToolContract(found.provider, found.capability));
+  // Search results are compact; the full contract carries the option names.
+  return (await contracts.get(key)) ?? found;
 }
 
-async function readViaAlexandria(asset: AssetConfig): Promise<Reading | string> {
-  const slug = defillamaSlug(asset.defillamaUrl);
-  if (!slug) return "no DeFiLlama slug in defillamaUrl";
-  const tool = await defillamaTool();
+/** Options for the call: the source's identifier plus a short daily history. */
+function optionsFor(tool: AlexandriaTool, source: TvlSource): Record<string, unknown> | undefined {
+  const declared = new Set((tool.options ?? []).map((o) => o.name));
+  if (source.kind === "protocol") {
+    const options = alexandriaOptions(tool, source.slug);
+    if (!options) return undefined;
+    if (declared.has("history_limit")) options.history_limit = 14;
+    if (declared.has("token_limit")) options.token_limit = 0;
+    return options;
+  }
+  if (!declared.has("chain")) return undefined;
+  return { chain: source.chain, ...(declared.has("limit") ? { limit: 14 } : {}) };
+}
+
+async function readViaAlexandria(asset: AssetConfig, source: TvlSource): Promise<Reading | string> {
+  const tool = await defillamaTool(source.kind);
   if (typeof tool === "string") return tool;
-  const options = alexandriaOptions(tool, slug);
-  if (!options) return `cannot fill required options of ${tool.provider}/${tool.capability}`;
-  const optionNames = new Set((tool.options ?? []).map((o) => o.name));
-  // Enough daily points for a 7-day change, and no token breakdown, to keep the evidence small.
-  if (optionNames.has("history_limit")) options.history_limit = 14;
-  if (optionNames.has("token_limit")) options.token_limit = 0;
+  const options = optionsFor(tool, source);
+  if (!options) return `cannot fill the options of ${tool.provider}/${tool.capability}`;
 
   const result = await runAlexandria({ provider: tool.provider, capability: tool.capability, options });
   const reading = tvlFromData(result.data);
   if (!reading) return `${tool.provider}/${tool.capability} returned no usable 7d TVL change`;
 
   const body = JSON.stringify(result.data, null, 2);
-  const source: EvidenceSource = {
+  const evidence: EvidenceSource = {
     url: `alexandria:${result.provider}/${result.capability}`,
     title: `${asset.name} TVL via Alexandria (${result.provider})`,
     fetchedAt: new Date().toISOString(),
@@ -90,14 +106,15 @@ async function readViaAlexandria(asset: AssetConfig): Promise<Reading | string> 
     }
   };
   return {
-    source,
+    source: evidence,
     change7d: reading.change7dPct,
     calls: ["firecrawl.search(alexandria)", `firecrawl.scrape(alexandria:${result.provider}/${result.capability})`],
     alexandria: { provider: result.provider, capability: result.capability, options, creditsCost: result.creditsCost ?? null }
   };
 }
 
-async function readViaPage(asset: AssetConfig, fallbackReason: string): Promise<Reading> {
+async function readViaPage(asset: AssetConfig, fallbackReason: string): Promise<Reading | string> {
+  if (!asset.defillamaUrl) return `Alexandria unavailable (${fallbackReason}) and no defillamaUrl to fall back to`;
   const source = await scrapeAsEvidence(asset.defillamaUrl, schema, prompt(asset), `${asset.name} on DeFiLlama`);
   const x = source.extracted as Record<string, any>;
   source.extracted = { ...x, data_path: "web-scrape", alexandria_fallback_reason: fallbackReason };
@@ -110,13 +127,16 @@ async function readViaPage(asset: AssetConfig, fallbackReason: string): Promise<
 }
 
 export async function runTvlAgent(agent: AgentConfig, asset: AssetConfig, feedId: string, client: SignalProofClient): Promise<AgentRunResult> {
-  let reading: Reading;
+  if (!asset.tvl) return { asset: asset.symbol, outcome: "skipped", detail: "no tvl source configured" };
+  let reading: Reading | string;
   try {
-    const viaAlexandria = await readViaAlexandria(asset);
+    const viaAlexandria = await readViaAlexandria(asset, asset.tvl);
     reading = typeof viaAlexandria === "string" ? await readViaPage(asset, viaAlexandria) : viaAlexandria;
   } catch (error) {
     reading = await readViaPage(asset, `Alexandria error: ${(error as Error).message}`);
   }
+  if (typeof reading === "string") return { asset: asset.symbol, outcome: "no-signal", detail: reading };
+
   const path = String(reading.source.extracted.data_path);
   const why = reading.source.extracted.alexandria_fallback_reason;
   console.log(`[tvl] ${asset.symbol} data_path=${path} change7d=${reading.change7d ?? "n/a"}${why ? ` (fallback: ${why})` : ""}`);

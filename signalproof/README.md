@@ -19,7 +19,7 @@ SignalProof is a Solana program plus an SDK that makes AI trading agents auditab
 
 ## How Firecrawl is used
 
-- **News Sentiment Agent**: `firecrawl.search` with `sources: ["web", "alexandria"]` finds recent coverage of each asset; each article is read with `firecrawl.scrape` (Markdown + JSON extraction). The extraction scores sentiment, extracts the publication date and a supporting quote. A fixed rule (net sentiment ≥ threshold with ≥ 2 fresh sources) decides. Undated or stale articles are kept in the evidence but do not vote.
+- **News Sentiment Agent**: `firecrawl.search` with `sources: ["news", "alexandria"]` and `tbs: "qdr:w"` finds last week's coverage of each asset; each article is read with `firecrawl.scrape` (Markdown + JSON extraction). The extraction scores sentiment, extracts the publication date and a supporting quote. A fixed rule (net sentiment ≥ threshold with ≥ 2 fresh sources) decides. Undated or stale articles are kept in the evidence but do not vote.
 - **TVL Momentum Agent**: finds a DeFiLlama tool in **Alexandria** (`firecrawl.search` with `sources: ["alexandria"]`), runs it through `firecrawl.scrape({ alexandria })` and reads the 7-day TVL change from the structured data (a reported `change_7d`, or computed from the daily TVL series). If Alexandria has no usable DeFiLlama tool, it falls back to scraping the DeFiLlama page with JSON extraction. The path used (`data_path`) and the reason for any fallback are stored in the evidence. A ±5% threshold decides.
 - Social platforms (Telegram, X, Reddit, Discord, Meta, TikTok) are never read: their terms restrict scraping.
 - The full Markdown of every page the agent read is stored in the evidence, so a judge can open a trade and read exactly what the agent saw.

@@ -1,7 +1,7 @@
-// News Sentiment Agent: Firecrawl Search (web + Alexandria) finds recent
+// News Sentiment Agent: Firecrawl Search (news + Alexandria) finds recent
 // coverage, Firecrawl JSON extraction scores each article, a fixed rule decides.
 import type { AgentConfig, AssetConfig } from "../config.js";
-import { scrapeAsEvidence, searchWebAndAlexandria } from "../firecrawl.js";
+import { scrapeAsEvidence, searchNewsAndAlexandria } from "../firecrawl.js";
 import { decideFromSentiment, isFresh, parseSourceTime, pickSources, type Sentiment, type SentimentSignal } from "../rules.js";
 import type { SignalProofClient } from "../sdk.js";
 import type { EvidenceSource } from "../types.js";
@@ -38,8 +38,8 @@ export async function runNewsAgent(agent: AgentConfig, asset: AssetConfig, feedI
   const maxAgeHours = agent.params.maxSourceAgeHours ?? 72;
   const calls: string[] = [];
 
-  const search = await searchWebAndAlexandria(`${asset.newsQuery} news`, 10);
-  calls.push("firecrawl.search(web+alexandria)");
+  const search = await searchNewsAndAlexandria(asset.newsQuery, 10);
+  calls.push("firecrawl.search(news+alexandria, last week)");
   const hits = pickSources(search.web, maxSources);
   if (hits.length === 0) return { asset: asset.symbol, outcome: "no-signal", detail: "no usable search results" };
 

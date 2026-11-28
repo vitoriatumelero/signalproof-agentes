@@ -62,11 +62,15 @@ export interface SearchResult {
   tools: unknown[];
 }
 
-/** Firecrawl Search over the live web plus Alexandria in one call. */
-export async function searchWebAndAlexandria(query: string, limit = 8): Promise<SearchResult> {
-  console.log(`[firecrawl] SEARCH sources=web,alexandria q=${JSON.stringify(query)}`);
-  const raw = unwrap(await throttled((fc) => fc.search(query, { limit, sources: ["web", "alexandria"], domainTools: true } as any)));
-  const web = ((raw.web ?? []) as any[])
+/**
+ * Firecrawl Search over recent news (last week) plus Alexandria in one call.
+ * The news source returns dated articles; plain web results are mostly
+ * undated price and guide pages that the freshness rule would exclude.
+ */
+export async function searchNewsAndAlexandria(query: string, limit = 8): Promise<SearchResult> {
+  console.log(`[firecrawl] SEARCH sources=news,alexandria tbs=qdr:w q=${JSON.stringify(query)}`);
+  const raw = unwrap(await throttled((fc) => fc.search(query, { limit, sources: ["news", "alexandria"], tbs: "qdr:w", domainTools: true } as any)));
+  const web = ((raw.news ?? raw.web ?? []) as any[])
     .map((item) => ({ url: String(item.url ?? ""), title: String(item.title ?? ""), description: item.description }))
     .filter((item) => item.url.startsWith("http"));
   const tools = ((raw.tools ?? []) as any[]).slice(0, 5).map((item) => ({
