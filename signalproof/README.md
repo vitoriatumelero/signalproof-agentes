@@ -72,7 +72,7 @@ npx serve public                # or deploy /public to Vercel/Netlify
 npm test                        # decision-rule unit tests
 ```
 
-Schedule `agents` every 30–60 min and `close` every 5 min (cron, or a loop in a terminal). Default horizons are 2 h (news) and 6 h (TVL) so the demo has closed trades; change `horizonSecs` (15 min – 7 days) in `config/agents.json`.
+Schedule them with `ops/install-timers.sh` (systemd user timers, Linux): the TVL agent every 2 h, the news agent every 12 h and the closer every 5 min, each followed by `npm run export`. These defaults fit a 1,000-credit Firecrawl plan for about two days (a TVL run costs ~10 credits, a news run ~85); override them with `TVL_EVERY`, `NEWS_EVERY` and `CLOSE_EVERY` (systemd `OnCalendar` syntax). Logs: `journalctl --user -u 'signalproof-*' -f`. Remove with `ops/install-timers.sh --uninstall`. Timers stop when you log out unless lingering is on (`loginctl enable-linger $USER`). Default horizons are 2 h (news) and 6 h (TVL) so the demo has closed trades; change `horizonSecs` (15 min – 7 days) in `config/agents.json`.
 
 ## The public page
 
