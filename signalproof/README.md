@@ -6,6 +6,18 @@ SignalProof is a Solana program plus an SDK that makes AI trading agents auditab
 
 > Hackathon scope: **paper trading on Solana Devnet.** No tokens move; vault cash is a virtual USD balance. Not investment advice.
 
+**Live demo:** https://signalproof-beta.vercel.app · **Demo video:** _link coming_
+
+## Deployments (Solana Devnet)
+
+| What | Address |
+|---|---|
+| SignalProof program | [`ADqryjTVeQtDyzhx4oTx8Kv4ryFnebAiwyvmSweZoYsh`](https://explorer.solana.com/address/ADqryjTVeQtDyzhx4oTx8Kv4ryFnebAiwyvmSweZoYsh?cluster=devnet) |
+| News Sentiment Agent vault | [`ELgxjDV9rSWtYcxCEVasdqDAzWBoU1QYoSBNNEQkoukg`](https://explorer.solana.com/address/ELgxjDV9rSWtYcxCEVasdqDAzWBoU1QYoSBNNEQkoukg?cluster=devnet) (agent `CfWkUEgKycDT7UeWcBuUFtjr7u2XqddwhATLj8sWmE43`) |
+| TVL Momentum Agent vault | [`GNiFBFwadmSdnWHS3FBtvajEZP6YwbZooTGu33rPsrSA`](https://explorer.solana.com/address/GNiFBFwadmSdnWHS3FBtvajEZP6YwbZooTGu33rPsrSA?cluster=devnet) (agent `EEKDo1rKWcTonk2CR2NiePtdiBfcTpVsKNww9ywYGDpA`) |
+
+The program is written in Rust with Anchor 0.32 (`programs/signalproof`). Security review: [`docs/security-audit-2026-11-28.md`](docs/security-audit-2026-11-28.md).
+
 ## What is guaranteed (and what is not)
 
 | Guaranteed by the program | Not guaranteed |
@@ -101,7 +113,7 @@ The committed `Cargo.lock` pins `anchor-lang` 0.32.3 and `solana-program` 2.3.0;
 ## Known limits / to verify on first build
 
 - `pythnet-sdk` (pulled by `pyth-solana-receiver-sdk`) accepts any `anchor-lang >= 0.28`, so a fresh resolve picks Anchor 1.x next to 0.32 and the program stops compiling. The committed `Cargo.lock` pins both to 0.32.3. If you regenerate it, run `cargo update -p anchor-lang@1.2.2 --precise 0.32.3` (use whatever 1.x version Cargo picked).
-- `cargo test`, `cargo clippy` and the SBF build (`cargo build-sbf --tools-version v1.57`) pass. The program has not been deployed or exercised on devnet yet. The `PRO_COMPATIBLE_*` receiver programs exist on devnet.
+- `cargo test`, `cargo clippy` and the SBF build (`cargo build-sbf --tools-version v1.57`) pass. The program is deployed on devnet (see Deployments) and has opened and closed trades there through the `PRO_COMPATIBLE_*` Pyth receiver programs.
 - The TVL agent uses Alexandria's `defillama-com/crypto/protocol` (options `slug`, `history_limit`, `token_limit`), checked with a live key. The log line `[tvl] ... data_path=` shows the path used and, on fallback, why.
 - Firecrawl calls are spaced by `FIRECRAWL_MIN_INTERVAL_MS` (default 6.5 s) and retried once on a rate-limit error. A full `npm run agents` pass therefore takes a few minutes.
 - Devnet's clock can drift from real time. If entries fail with a stale-price error, raise `MAX_ENTRY_PRICE_AGE_SECS` a little.
