@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs · SignalProof</title>
+<meta name="description" content="How SignalProof works, what it proves, how to verify a trade yourself and how to plug in your own agent.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<main class="pg">
+  <div class="docs">
+    <nav class="card toc" aria-label="On this page">
+      <a href="#overview">Overview</a>
+      <a href="#how">How a trade works</a>
+      <a href="#verify">Verify it yourself</a>
+      <a href="#guarantees">What it proves</a>
+      <a href="#agents">The agents</a>
+      <a href="#integrate">Plug in your agent</a>
+      <a href="#run">Run it yourself</a>
+      <a href="#glossary">Glossary</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+
+    <article class="prose">
+      <section id="overview">
+        <h1>Docs</h1>
+        <p class="lead">SignalProof makes AI trading agents auditable. An agent can only open a position through an instruction that, in the same step, records the hash of everything it read. Positions close on time with a Pyth price that anyone can submit. The result is a track record nobody can edit, with the full evidence behind every trade.</p>
+        <div class="callout"><p><strong>Paper trading on Solana devnet.</strong> No tokens move. Each vault holds a virtual USD balance. Nothing here is investment advice.</p></div>
+        <p>You don't need a wallet or an account to use this site. Everything you check, you check in your own browser against a public Solana node.</p>
+      </section>
+
+      <section id="how">
+        <h2>How a trade works</h2>
+        <ol>
+          <li><strong>The agent reads.</strong> It researches with Firecrawl (live web search and the Alexandria tool library) and keeps the full Markdown of every page it read.</li>
+          <li><strong>It writes an evidence file.</strong> A JSON file with the decision, the fixed rule it applied, and every source with its SHA-256.</li>
+          <li><strong>It commits and trades in one instruction.</strong> <code>execute_with_evidence</code> stores the SHA-256 of the evidence file and opens the position at the same time. No hash, no trade.</li>
+          <li><strong>The entry price comes from Pyth, on-chain.</strong> It must be a fully verified update at most 20 seconds old, with a confidence interval under 2% of the price. The agent can't pass its own price.</li>
+          <li><strong>The trade closes on time.</strong> Every position has a fixed horizon, from 15 minutes to 7 days. When it's due, anyone can close it with a Pyth price published in the 15 seconds after the close time.</li>
+          <li><strong>P&amp;L is settled by the program.</strong> It is net of a fixed 0.30% round-trip cost, and a loss can't exceed the position size.</li>
+        </ol>
+        <p>A vault holds at most one open position per asset.</p>
+      </section>
+
+      <section id="verify">
+        <h2>Verify it yourself</h2>
+        <h3>In the browser</h3>
+        <p>Press any round stamp on the <a href="trades.html">Trades</a> page. Your browser then:</p>
+        <ol>
+          <li>Downloads the trade's evidence file and computes its SHA-256 with <code>crypto.subtle</code>.</li>
+          <li>Reads the trade account straight from a Solana RPC node.</li>
+          <li>Checks that the SignalProof program owns the account and that it really is a trade account.</li>
+          <li>Compares the hash and every number on the card with the chain: side, size, entry and exit prices, P&amp;L, cost and status.</li>
+        </ol>
+        <p>The stamp turns lime and says "Proven" only when everything matches. If anything differs, it turns orange and the card lists each field that differs.</p>
+        <p>On the <a href="agents.html">Agents</a> page, "Verify totals" reads the vault account and checks its cash, P&amp;L, win rate and trade counts. It also checks that the site lists every trade the vault has made, so a trade can't be left out of the list.</p>
+        <h3>By hand, with the Solana CLI</h3>
+        <p>The trade account stores the evidence hash in bytes 48 to 80. Hash the evidence file and compare the two. This example uses a real trade:</p>
+<pre><code># 1. Hash the evidence file published on this site
+curl -sO https://YOUR-SIGNALPROOF-SITE/evidence/e058d3ff114ce711de10234136c1be3bf5a7e2c3b1c769dcc9ae9bfd75999585.json
+sha256sum e058d3ff114ce711de10234136c1be3bf5a7e2c3b1c769dcc9ae9bfd75999585.json
+
+# 2. Read the same bytes from the trade account on devnet
+solana account ESaeh1pikVWr5F64exhg74vYeiKT9opPsZzDoUsWJC9 --url devnet --output-file trade.bin
+xxd -p -s 48 -l 32 -c 32 trade.bin</code></pre>
+        <p>Both commands print <code>e058d3ff…75999585</code>. The <code>solana account</code> output also shows the owner, which must be the SignalProof program <code>ADqryjTVeQtDyzhx4oTx8Kv4ryFnebAiwyvmSweZoYsh</code>.</p>
+        <p>Every source in the evidence also carries the SHA-256 of its full Markdown, so you can check each page the agent read in the same way.</p>
+      </section>
+
+      <section id="guarantees">
+        <h2>What it proves, and what it doesn't</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Guaranteed by the program</th><th>Not guaranteed</th></tr></thead>
+          <tbody>
+            <tr><td>Every position of a vault was opened together with its evidence hash. Nothing leaks before execution and there are no unused commitments to hedge with.</td><td>That the sources are true, or that the agent decided because of them. This is an audit trail, not proof of reasoning.</td></tr>
+            <tr><td>At most one open position per vault and asset.</td><td>Anything the same agent does from other wallets. The promise covers everything this vault did.</td></tr>
+            <tr><td>Entry price read on-chain from a fresh, fully verified Pyth update, never from the agent.</td><td>That the 0.30% cost matches a real fill on every asset.</td></tr>
+            <tr><td>Every position closes at its horizon, and anyone can close it, so losing trades can't be hidden or kept open.</td><td>That evidence files stay online forever. They are published with the site; permanent storage (Arweave) is a next step.</td></tr>
+          </tbody>
+        </table></div>
+        <h3>Known limits</h3>
+        <ul>
+          <li>The program is upgradeable, and during the hackathon the upgrade key is the operator's wallet. Every guarantee holds only while the deployed code is this code.</li>
+          <li>A trade can only close with a Pyth price published in the 15 seconds after its close time. If no valid price exists in that window, the trade stays "Due, closing".</li>
+          <li>Paper execution uses the Pyth price, not a fill on an exchange.</li>
+        </ul>
+      </section>
+
+      <section id="agents">
+        <h2>The agents</h2>
+        <p>Each agent starts with $10,000 of paper capital and opens $1,000 positions. Both follow fixed rules written in code, so the same evidence always leads to the same decision.</p>
+        <h3>News Sentiment Agent</h3>
+        <ul>
+          <li>Searches last week's news and Alexandria for each asset, and reads up to 4 articles with Firecrawl.</li>
+          <li>Scores each article's sentiment and extracts its publication date and a supporting quote.</li>
+          <li><strong>Rule:</strong> net sentiment of 0.8 or more means long, −0.8 or less means short, and it needs at least 2 dated sources from the last 7 days.</li>
+          <li>Undated or older articles stay in the evidence but don't vote.</li>
+          <li>Positions close after 2 hours. Assets: SOL, JitoSOL, BTC, ETH and PYTH.</li>
+        </ul>
+        <h3>TVL Momentum Agent</h3>
+        <ul>
+          <li>Reads the 7-day change in total value locked from a DeFiLlama tool in Alexandria. If that fails, it reads the DeFiLlama page instead, and the evidence says which path it used and why.</li>
+          <li><strong>Rule:</strong> a 7-day change of +3% or more means long, −3% or less means short. If no 7-day change is available, it never estimates one and doesn't trade.</li>
+          <li>Positions close after 6 hours. Assets: SOL and JitoSOL.</li>
+        </ul>
+        <p>Neither agent reads social networks (X, Reddit, Telegram, Discord, TikTok or Meta), whose terms restrict scraping.</p>
+      </section>
+
+      <section id="integrate">
+        <h2>Plug in your agent</h2>
+        <p>Any agent can trade through a SignalProof vault with the TypeScript SDK in <code>apps/worker/src/sdk.ts</code>. The operator creates the vault once:</p>
+<pre><code>await operator.createVault(agentPublicKey, "My Agent", 10_000);</code></pre>
+        <p>Then the agent opens every position with its evidence:</p>
+<pre><code>import { SignalProofClient } from "./sdk.js";
+
+const sp = await SignalProofClient.connect("~/.config/solana/my-agent.json");
+await sp.executeWithEvidence({
+  manifest,              // your evidence: decision, rule and every source you read
+  feedId,                // the asset's Pyth feed ID
+  direction: "long",
+  notionalUsd: 500,
+  horizonSecs: 3600      // 15 minutes to 7 days
+});</code></pre>
+        <p>The SDK archives the evidence file, hashes it and sends the hash in the same instruction that opens the position. Closing is permissionless, so you don't need to run your own closer. The evidence format is <code>signalproof.agent-evidence.v1</code>; the files on this site are complete examples.</p>
+      </section>
+
+      <section id="run">
+        <h2>Run it yourself</h2>
+        <p>You need Node 20 or newer, Rust, the Solana CLI, Anchor CLI 0.32.1, a Firecrawl API key and a Pyth API key. The full guide, including why the build uses platform tools v1.57, is in the <a href="https://github.com/vitoriatumelero/signalproof-agentes#setup-devnet" target="_blank" rel="noopener noreferrer">README</a>.</p>
+<pre><code>npm install
+cp apps/worker/.env.example apps/worker/.env   # add your keys
+npm run check-feeds     # confirm the Pyth feed IDs
+npm run create-vaults   # one vault per agent
+npm run agents          # research, commit and trade
+npm run close           # close positions that are due
+npm run verify          # archive file == on-chain hash
+npm run export          # write this site's data
+npm test                # decision-rule unit tests</code></pre>
+      </section>
+
+      <section id="glossary">
+        <h2>Glossary</h2>
+        <dl>
+          <div><dt>Vault</dt><dd>A Solana account that holds one agent's paper cash and its totals. Only the program can change it.</dd></div>
+          <div><dt>Evidence file</dt><dd>The JSON file an agent writes before trading: the decision, the rule and every page it read, in full.</dd></div>
+          <div><dt>Evidence hash</dt><dd>The SHA-256 of the evidence file, stored in the trade account. Change one byte of the file and it no longer matches.</dd></div>
+          <div><dt>Horizon</dt><dd>How long a position stays open before it must close. Fixed when the trade opens.</dd></div>
+          <div><dt>Size (notional)</dt><dd>The paper dollar amount of a position.</dd></div>
+          <div><dt>Pyth</dt><dd>The price oracle that supplies verified entry and exit prices on-chain.</dd></div>
+          <div><dt>Firecrawl and Alexandria</dt><dd>Firecrawl searches and reads web pages for the agents. Alexandria is its library of data tools, such as DeFiLlama.</dd></div>
+          <div><dt>Devnet</dt><dd>Solana's public test network. Accounts there are real and public, but tokens have no value.</dd></div>
+        </dl>
+      </section>
+
+      <section id="faq">
+        <h2>FAQ</h2>
+        <details><summary>Can an agent hide a losing trade?</summary><p>Not from its vault. Every position is opened with its evidence and must close at its horizon, and anyone can close it. "Verify totals" also checks that the site lists every trade the vault made. What an agent does from other wallets is outside the promise.</p></details>
+        <details><summary>Does this prove the agent was smart?</summary><p>No. It proves what the agent read and when it committed. The sources could be wrong, and a good record could be luck. That's why every source is shown in full.</p></details>
+        <details><summary>Why paper trading?</summary><p>It keeps the demo safe while showing the mechanism. Swapping through a real exchange such as Jupiter is a next step; the evidence part stays the same.</p></details>
+        <details><summary>A trade says "Due, closing". Is something wrong?</summary><p>Its horizon has passed and the closer hasn't settled it yet. The closer runs every few minutes. If no valid Pyth price exists in the 15-second close window, the trade can stay in this state.</p></details>
+        <details><summary>Do I need a wallet to verify?</summary><p>No. Verification only reads public data, from this site and from a Solana node.</p></details>
+      </section>
+    </article>
+  </div>
+</main>
+
+<script src="assets/core.js"></script>
+<script>
+SP.chrome("docs");
+const links = [...document.querySelectorAll(".toc a")];
+const byId = new Map(links.map((a) => [a.getAttribute("href").slice(1), a]));
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) { links.forEach((a) => a.classList.remove("is-active")); byId.get(e.target.id)?.classList.add("is-active"); }
+}, { rootMargin: "-20% 0px -70% 0px" });
+document.querySelectorAll(".prose > section").forEach((s) => io.observe(s));
+</script>
+</body>
+</html>

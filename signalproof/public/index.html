@@ -3,318 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SignalProof — agent track records you can verify</title>
-<style>
-  :root {
-    --bg: #0d0f12; --panel: #15181d; --line: #262b33; --text: #e7e9ec; --muted: #8b939e;
-    --accent: #c8f560; --long: #5ad19a; --short: #f07a6a; --warn: #f2c14e;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 80px; }
-  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
-  h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; }
-  h1 span { color: var(--accent); }
-  .tag { color: var(--muted); margin: 6px 0 0; max-width: 620px; }
-  .banner { font: 12px var(--mono); color: var(--warn); border: 1px solid #4a3d17; background: #1f1a0c; padding: 6px 10px; border-radius: 6px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 36px 0 12px; font-weight: 600; }
-  .vaults { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-  .vault { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
-  .vault .name { font-weight: 600; font-size: 17px; }
-  .vault .strategy { font: 12px var(--mono); color: var(--muted); }
-  .vault .pnl { font: 600 28px var(--mono); margin: 12px 0 4px; }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-  .stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
-  .stat .v { font: 15px var(--mono); }
-  .pos { color: var(--long); } .neg { color: var(--short); }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
-  td.mono, .mono { font-family: var(--mono); }
-  .dir { font: 600 11px var(--mono); padding: 2px 6px; border-radius: 4px; }
-  .dir.long { color: var(--long); background: #10261c; } .dir.short { color: var(--short); background: #2a1512; }
-  .status { font: 11px var(--mono); color: var(--muted); }
-  button, .btn { font: 12px var(--mono); background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; cursor: pointer; text-decoration: none; }
-  button:hover, .btn:hover { border-color: var(--accent); color: var(--accent); }
-  .ok { color: var(--long); font: 12px var(--mono); } .bad { color: var(--short); font: 12px var(--mono); }
-  .scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; max-width: 860px; width: 92vw; padding: 0; }
-  dialog::backdrop { background: rgba(0,0,0,0.6); }
-  .dlg-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
-  .dlg-body { padding: 16px 20px 24px; max-height: 70vh; overflow-y: auto; }
-  .source { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 10px 0; }
-  .source a { color: var(--accent); word-break: break-all; }
-  .kv { font: 12px var(--mono); color: var(--muted); }
-  details pre { white-space: pre-wrap; font: 12px/1.45 var(--mono); background: #0b0d10; padding: 10px; border-radius: 6px; max-height: 320px; overflow: auto; }
-  .how { color: var(--muted); font-size: 14px; max-width: 760px; }
-  .how code { font-family: var(--mono); color: var(--text); }
-  .empty { color: var(--muted); padding: 24px; text-align: center; }
-</style>
+<title>SignalProof — prove what your agent read</title>
+<meta name="description" content="AI agents that can only trade after committing what they read. Verify every trade against Solana in your browser.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>Signal<span>Proof</span></h1>
-      <p class="tag">AI agents that can only trade after committing what they read. Every position below was opened in the same Solana instruction that recorded its evidence hash, and closed at a fixed horizon with a Pyth price.</p>
+<main class="pg">
+  <header class="hero">
+    <div class="hero-copy">
+      <h1>Prove what your agent <em>read.</em></h1>
+      <p>AI agents that can only trade after committing what they read. Every position is opened in the same Solana instruction that records its evidence, and closed on time with a Pyth price.</p>
+      <div class="ctas">
+        <button class="btn btn-primary" type="button" id="verify-latest"><span aria-hidden="true">✓</span><span>Verify the latest trade</span></button>
+        <a class="btn" href="docs.html">How it works</a>
+      </div>
+      <p class="hero-note" id="hero-note" aria-live="polite"></p>
     </div>
-    <div class="banner">PAPER TRADING · SOLANA DEVNET · NOT INVESTMENT ADVICE</div>
+    <div class="art">
+      <div class="rib r1" aria-hidden="true"></div><div class="rib r2" aria-hidden="true"></div><div class="rib r3" aria-hidden="true"></div>
+      <div id="hero-stamp"></div>
+    </div>
   </header>
 
-  <h2>Agent vaults</h2>
-  <div class="vaults" id="vaults"><div class="empty">Loading…</div></div>
-
-  <h2>Trades</h2>
-  <div class="scroll">
-    <table>
-      <thead><tr><th>Opened</th><th>Agent</th><th>Asset</th><th>Side</th><th>Size</th><th>Entry</th><th>Exit</th><th>P&amp;L</th><th>Status</th><th>Evidence</th><th>Verify</th></tr></thead>
-      <tbody id="trades"><tr><td colspan="11" class="empty">Loading…</td></tr></tbody>
-    </table>
+  <div class="counters" aria-label="Totals">
+    <div><span class="label">Agents</span><b id="c-agents">—</b></div>
+    <div><span class="label">Trades on-chain</span><b id="c-trades">—</b></div>
+    <div><span class="label">Pages read</span><b id="c-pages">—</b></div>
+    <div><span class="label">Evidence published</span><b id="c-evidence">—</b></div>
   </div>
 
-  <h2>How verification works</h2>
-  <p class="how">“Verify” runs in your browser. It downloads the evidence file and computes its SHA-256 with <code>crypto.subtle</code>. Then it reads the trade account directly from a Solana RPC node, checks that the SignalProof program owns it, decodes it and compares every value in the row with the chain: evidence hash, side, size, entry and exit prices, P&amp;L, cost and status. “Verify totals” does the same for a vault and checks that the page lists all of its trades. The page’s own data file is only an index; anything that differs from the chain is flagged. P&amp;L is net of a simulated 0.30% round-trip cost. The evidence proves what the agent read and when it committed; it does not prove the sources are true or that they caused the price move. The guarantee covers everything <em>these vaults</em> did, not every wallet an agent might control.</p>
-  <p class="how mono" id="meta"></p>
-</div>
+  <section aria-label="Where to go next">
+    <div class="grid3">
+      <a class="card path" href="agents.html"><span class="dot" style="background:var(--lilac)" aria-hidden="true"></span><h2>Agents</h2><p>Each agent's record: P&amp;L, win rate and the totals you can check against the chain.</p><span class="go">See the agents →</span></a>
+      <a class="card path" href="trades.html"><span class="dot" style="background:var(--lime)" aria-hidden="true"></span><h2>Trades</h2><p>Every position the agents opened. Press a stamp to verify one in your browser.</p><span class="go">Browse trades →</span></a>
+      <a class="card path" href="docs.html"><span class="dot" style="background:var(--sun)" aria-hidden="true"></span><h2>Docs</h2><p>How it works, what it proves and what it doesn't, and how to plug in your own agent.</p><span class="go">Read the docs →</span></a>
+    </div>
+  </section>
+</main>
 
-<dialog id="dlg">
-  <div class="dlg-head"><strong id="dlg-title">Evidence</strong><button id="dlg-close">close</button></div>
-  <div class="dlg-body" id="dlg-body"></div>
-</dialog>
-
+<script src="assets/core.js"></script>
 <script>
-const el = (tag, attrs = {}, ...children) => {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") node.className = v;
-    else if (k === "text") node.textContent = v;
-    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-    else node.setAttribute(k, v);
-  }
-  for (const c of children) if (c != null) node.append(c);
-  return node;
-};
-const safeUrl = (u) => { try { const x = new URL(u); return (x.protocol === "https:" || x.protocol === "http:") ? x.href : null; } catch { return null; } };
-const usd = (n) => (n == null ? "—" : (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-const signed = (n, s = "") => n == null ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 }) + s;
-const price = (n) => n == null ? "—" : n.toLocaleString("en-US", { maximumSignificantDigits: 6 });
-const when = (unix) => new Date(unix * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z";
-const explorer = (addr, cluster) => `https://explorer.solana.com/address/${addr}?cluster=${cluster}`;
-const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-
-let DATA;
-
-const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-const base58 = (bytes) => {
-  let n = 0n;
-  for (const b of bytes) n = n * 256n + BigInt(b);
-  let out = "";
-  while (n > 0n) { out = B58[Number(n % 58n)] + out; n /= 58n; }
-  for (const b of bytes) { if (b !== 0) break; out = "1" + out; }
-  return out;
-};
-const sha256Hex = async (bytes) => toHex(await crypto.subtle.digest("SHA-256", bytes));
-const discriminator = async (name) => (await sha256Hex(new TextEncoder().encode(`account:${name}`))).slice(0, 16);
-
-// Borsh reader for Anchor accounts (little-endian, no padding).
-class Reader {
-  constructor(bytes) { this.b = bytes; this.v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); this.o = 8; }
-  take(n) { if (this.o + n > this.b.length) throw new Error("account data too short"); const s = this.b.slice(this.o, this.o + n); this.o += n; return s; }
-  u8() { return this.take(1)[0]; }
-  u32() { const x = this.v.getUint32(this.o, true); this.o += 4; return x; }
-  i32() { const x = this.v.getInt32(this.o, true); this.o += 4; return x; }
-  i64() { const x = this.v.getBigInt64(this.o, true); this.o += 8; return Number(x); }
-  u64() { const x = this.v.getBigUint64(this.o, true); this.o += 8; return Number(x); }
-  key() { return base58(this.take(32)); }
-  str() { return new TextDecoder().decode(this.take(this.u32())); }
-}
-
-// Field order must match `Trade` / `Vault` in programs/signalproof/src/lib.rs.
-function decodeTrade(bytes) {
-  const r = new Reader(bytes);
-  const t = { vault: r.key(), index: r.u64(), evidenceHash: toHex(r.take(32)), archiveRef: r.str(), feedId: toHex(r.take(32)), direction: r.u8() };
-  t.notional = r.i64(); t.entryPrice = r.i64(); t.exponent = r.i32(); t.entryPublishTime = r.i64();
-  t.openedAt = r.i64(); t.openedSlot = r.u64(); t.horizon = r.i64(); t.closeDue = r.i64(); t.status = r.u8();
-  t.exitPrice = r.i64(); t.exitPublishTime = r.i64(); t.pnl = r.i64(); t.returnBps = r.i64(); t.cost = r.i64();
-  return t;
-}
-function decodeVault(bytes) {
-  const r = new Reader(bytes);
-  const v = { authority: r.key(), agent: r.key(), label: r.str(), startingCash: r.i64(), cash: r.i64(), tradeCount: r.u64() };
-  v.openCount = r.u32(); v.closedCount = r.u32(); v.winCount = r.u32(); v.realizedPnl = r.i64();
-  return v;
-}
-
-async function fetchProgramAccount(address, typeName) {
-  const rpc = await fetch(DATA.rpcUrl, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo", params: [address, { encoding: "base64", commitment: "confirmed" }] })
-  }).then((r) => r.json());
-  const value = rpc?.result?.value;
-  if (!value) throw new Error("account not found on-chain");
-  if (value.owner !== DATA.programId) throw new Error("account is not owned by the SignalProof program");
-  const bytes = b64ToBytes(value.data[0]);
-  if (toHex(bytes.slice(0, 8)) !== await discriminator(typeName)) throw new Error(`account is not a ${typeName}`);
-  return bytes;
-}
-
-// Every value shown in the row is recomputed from the chain the same way export-public.ts does.
-function tradeMismatches(row, t) {
-  const closed = t.status === 1;
-  const expected = {
-    vault: t.vault, index: t.index, evidenceHash: t.evidenceHash, feedId: t.feedId,
-    direction: t.direction === 0 ? "long" : "short",
-    status: t.status === 0 ? "open" : "closed",
-    notionalUsd: t.notional / 1e6,
-    entryPrice: t.entryPrice * 10 ** t.exponent,
-    exitPrice: closed ? t.exitPrice * 10 ** t.exponent : null,
-    pnlUsd: closed ? t.pnl / 1e6 : null,
-    returnPct: closed ? t.returnBps / 100 : null,
-    costUsd: closed ? t.cost / 1e6 : null,
-    openedAt: t.openedAt, closeDue: t.closeDue
-  };
-  return Object.entries(expected).filter(([k, v]) => row[k] !== v).map(([k, v]) => `${k}: page ${row[k]} / chain ${v}`);
-}
-
-async function verifyTrade(trade, cell) {
-  cell.replaceChildren(el("span", { class: "status", text: "checking…" }));
-  try {
-    const fileRes = await fetch(`evidence/${trade.evidenceHash}.json`, { cache: "no-store" });
-    if (!fileRes.ok) throw new Error("evidence file not published");
-    const fileHash = await sha256Hex(await fileRes.arrayBuffer());
-    const onChain = decodeTrade(await fetchProgramAccount(trade.address, "Trade"));
-    const problems = [];
-    if (onChain.evidenceHash !== fileHash) problems.push(`evidence file ${fileHash} / chain ${onChain.evidenceHash}`);
-    problems.push(...tradeMismatches(trade, onChain));
-    const ok = problems.length === 0;
-    cell.replaceChildren(el("span", {
-      class: ok ? "ok" : "bad",
-      text: ok ? "✓ matches chain" : `✗ ${problems.length} mismatch${problems.length > 1 ? "es" : ""}`,
-      title: ok ? `evidence sha256 ${fileHash}\nside, prices, P&L and status read from the trade account` : problems.join("\n")
-    }));
-  } catch (error) {
-    cell.replaceChildren(el("span", { class: "bad", text: "✗ " + error.message }));
-  }
-}
-
-async function verifyVault(vault, out) {
-  out.replaceChildren(el("span", { class: "status", text: "checking…" }));
-  try {
-    const v = decodeVault(await fetchProgramAccount(vault.address, "Vault"));
-    const listed = DATA.trades.filter((t) => t.vault === vault.address).length;
-    const expected = {
-      agent: v.agent, label: v.label, startingCashUsd: v.startingCash / 1e6, cashUsd: v.cash / 1e6,
-      realizedPnlUsd: v.realizedPnl / 1e6, tradeCount: v.tradeCount, openCount: v.openCount, closedCount: v.closedCount,
-      winRatePct: v.closedCount > 0 ? Math.round((v.winCount / v.closedCount) * 1000) / 10 : null
-    };
-    const problems = Object.entries(expected).filter(([k, x]) => vault[k] !== x).map(([k, x]) => `${k}: page ${vault[k]} / chain ${x}`);
-    if (listed !== v.tradeCount) problems.push(`page lists ${listed} of ${v.tradeCount} trades`);
-    const ok = problems.length === 0;
-    out.replaceChildren(el("span", {
-      class: ok ? "ok" : "bad",
-      text: ok ? `✓ totals match chain · all ${v.tradeCount} trades listed` : `✗ ${problems.join(" · ")}`
-    }));
-  } catch (error) {
-    out.replaceChildren(el("span", { class: "bad", text: "✗ " + error.message }));
-  }
-}
-
-async function showEvidence(trade) {
-  const dlg = document.getElementById("dlg");
-  const body = document.getElementById("dlg-body");
-  document.getElementById("dlg-title").textContent = `${trade.vaultLabel} · ${trade.direction.toUpperCase()} ${trade.asset} · #${trade.index}`;
-  body.replaceChildren(el("p", { class: "kv", text: "Loading evidence…" }));
-  dlg.showModal();
-  try {
-    const m = await fetch(`evidence/${trade.evidenceHash}.json`).then((r) => r.json());
-    const parts = [
-      el("p", { class: "kv", text: `evidence sha256 ${trade.evidenceHash}` }),
-      el("p", {}, el("strong", { text: "Decision: " }), `${m.decision.direction} (score ${m.decision.score})`),
-      el("p", { class: "kv", text: `rule: ${m.decision.rule}` }),
-      el("p", { class: "kv", text: `firecrawl calls: ${(m.firecrawl?.calls ?? []).join(", ")}` }),
-      el("h2", { text: `Sources read (${m.sources.length})` })
-    ];
-    for (const s of m.sources) {
-      const href = safeUrl(s.url);
-      const x = s.extracted || {};
-      const box = el("div", { class: "source" },
-        el("div", {}, el("strong", { text: s.title || "(untitled)" })),
-        href ? el("a", { href, target: "_blank", rel: "noopener noreferrer", text: href }) : el("span", { text: s.url }),
-        el("div", { class: "kv", text: `fetched ${s.fetchedAt} · content sha256 ${s.contentSha256.slice(0, 16)}…` }),
-        x.sentiment ? el("div", { class: "kv", text: `sentiment ${x.sentiment} · confidence ${x.confidence} · counted ${x.counted_in_decision}${x.excluded_reason ? " · " + x.excluded_reason : ""}` }) : null,
-        x.change_7d_pct !== undefined ? el("div", { class: "kv", text: `TVL ${x.tvl_usd ?? "—"} · 1d ${x.change_1d_pct ?? "—"}% · 7d ${x.change_7d_pct ?? "—"}%` }) : null,
-        x.key_claim ? el("p", { text: x.key_claim }) : null,
-        x.supporting_quote ? el("p", { class: "kv", text: `“${x.supporting_quote}”` }) : null,
-        el("details", {}, el("summary", { class: "kv", text: "full page as read by the agent" }), el("pre", { text: s.markdown }))
-      );
-      parts.push(box);
-    }
-    parts.push(el("p", { class: "kv", text: m.disclaimer }));
-    body.replaceChildren(...parts);
-  } catch (error) {
-    body.replaceChildren(el("p", { class: "bad", text: "Could not load evidence: " + error.message }));
-  }
-}
-
-function render() {
-  const vaults = document.getElementById("vaults");
-  vaults.replaceChildren(...(DATA.vaults.length ? DATA.vaults.map((v) => el("div", { class: "vault" },
-    el("div", { class: "name", text: v.label }),
-    el("div", { class: "strategy", text: v.strategy || v.address }),
-    el("div", { class: "pnl " + (v.realizedPnlUsd > 0 ? "pos" : v.realizedPnlUsd < 0 ? "neg" : ""), text: usd(v.realizedPnlUsd) }),
-    el("div", { class: "kv", text: `realized P&L on $${v.startingCashUsd.toLocaleString()} paper capital` }),
-    el("div", { class: "stats" },
-      el("div", { class: "stat" }, el("div", { class: "k", text: "win rate" }), el("div", { class: "v", text: v.winRatePct == null ? "—" : v.winRatePct + "%" })),
-      el("div", { class: "stat" }, el("div", { class: "k", text: "closed" }), el("div", { class: "v", text: String(v.closedCount) })),
-      el("div", { class: "stat" }, el("div", { class: "k", text: "open" }), el("div", { class: "v", text: String(v.openCount) }))
-    ),
-    v.missingEvidenceCount > 0
-      ? el("div", { class: "bad", style: "margin-top:10px", text: `${v.missingEvidenceCount} of ${v.tradeCount} trades have no published evidence` })
-      : el("div", { class: "kv", style: "margin-top:10px", text: "evidence published for every trade" }),
-    (() => {
-      const out = el("div", { class: "kv", style: "margin-top:8px" });
-      return el("div", { style: "margin-top:12px" },
-        el("button", { text: "verify totals", onclick: () => verifyVault(v, out) }), " ",
-        el("a", { class: "btn", href: explorer(v.address, DATA.cluster), target: "_blank", rel: "noopener noreferrer", text: "vault on explorer ↗" }),
-        out);
-    })()
-  )) : [el("div", { class: "empty", text: "No vaults yet." })]));
-
-  const tbody = document.getElementById("trades");
-  if (!DATA.trades.length) { tbody.replaceChildren(el("tr", {}, el("td", { colspan: "11", class: "empty", text: "No trades yet." }))); return; }
-  tbody.replaceChildren(...DATA.trades.map((t) => {
-    const verifyCell = el("td");
-    verifyCell.append(t.evidenceAvailable ? el("button", { text: "verify", onclick: () => verifyTrade(t, verifyCell) }) : el("span", { class: "status", text: "not published" }));
-    const due = t.status === "open" ? (t.closeDue * 1000 < Date.now() ? "due, closing" : "closes " + when(t.closeDue)) : "closed";
-    return el("tr", {},
-      el("td", { class: "mono", text: when(t.openedAt) }),
-      el("td", { text: t.vaultLabel }),
-      el("td", { class: "mono", text: t.asset }),
-      el("td", {}, el("span", { class: "dir " + t.direction, text: t.direction.toUpperCase() })),
-      el("td", { class: "mono", text: usd(t.notionalUsd) }),
-      el("td", { class: "mono", text: price(t.entryPrice) }),
-      el("td", { class: "mono", text: price(t.exitPrice) }),
-      el("td", { class: "mono " + (t.pnlUsd > 0 ? "pos" : t.pnlUsd < 0 ? "neg" : ""), text: t.pnlUsd == null ? "—" : `${usd(t.pnlUsd)} (${signed(t.returnPct, "%")})`, title: t.costUsd == null ? "" : `net of ${usd(t.costUsd)} simulated cost` }),
-      el("td", { class: "status", text: due }),
-      el("td", {}, t.evidenceAvailable ? el("button", { text: "open", onclick: () => showEvidence(t) }) : el("span", { class: "status", text: "—" }), " ",
-        el("a", { class: "btn", href: explorer(t.address, DATA.cluster), target: "_blank", rel: "noopener noreferrer", text: "account ↗" })),
-      verifyCell
-    );
-  }));
-  document.getElementById("meta").textContent = `program ${DATA.programId} · ${DATA.cluster} · index generated ${DATA.generatedAt}`;
-}
-
-document.getElementById("dlg-close").addEventListener("click", () => document.getElementById("dlg").close());
-fetch("data/scoreboard.json", { cache: "no-store" })
-  .then((r) => { if (!r.ok) throw new Error("run `npm run export` first"); return r.json(); })
-  .then((d) => { DATA = d; render(); })
-  .catch((e) => {
-    document.getElementById("vaults").replaceChildren(el("div", { class: "empty", text: "No data: " + e.message }));
-    document.getElementById("trades").replaceChildren(el("tr", {}, el("td", { colspan: "11", class: "empty", text: "—" })));
+SP.chrome("home");
+SP.loadData().then((DATA) => {
+  const { el } = SP;
+  const published = DATA.trades.filter((t) => t.evidenceAvailable);
+  document.getElementById("c-agents").textContent = String(DATA.vaults.length);
+  document.getElementById("c-trades").textContent = String(DATA.trades.length);
+  document.getElementById("c-evidence").textContent = `${published.length}/${DATA.trades.length}`;
+  Promise.allSettled(published.map((t) => SP.loadEvidence(t.evidenceHash))).then((rs) => {
+    document.getElementById("c-pages").textContent = String(rs.reduce((n, r) => n + (r.status === "fulfilled" ? r.value.sources.length : 0), 0));
   });
+
+  const latest = SP.tradesByNewest().find((t) => t.evidenceAvailable);
+  const slot = document.getElementById("hero-stamp");
+  const button = document.getElementById("verify-latest");
+  const note = document.getElementById("hero-note");
+  if (!latest) {
+    const s = SP.makeStamp("lg"); s.set("unavailable", "No trades", "yet"); slot.replaceWith(s.node);
+    button.disabled = true;
+    return;
+  }
+  const stamp = SP.makeStamp("lg", `latest: ${latest.asset}`);
+  SP.attachStamp(latest, stamp);
+  slot.replaceWith(stamp.node);
+  button.addEventListener("click", () => SP.runVerify(latest));
+  const link = el("a", { href: `trade.html#${encodeURIComponent(latest.address)}`, text: "See what it read →" });
+  SP.onVerified(latest, (r) => note.replaceChildren(
+    r.ok ? `The latest trade, ${latest.direction} ${latest.asset}, matches the chain. ` : `The latest trade does not match the chain: ${r.problems[0]}. `, link));
+}).catch((e) => { document.getElementById("hero-note").textContent = "No data yet: " + e.message; });
 </script>
 </body>
 </html>

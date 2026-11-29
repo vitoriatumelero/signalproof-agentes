@@ -32,7 +32,7 @@ apps/worker/src/sdk.ts      SDK any agent can use (vault PDAs, execute, close)
 apps/worker/src/agents/     news.ts, tvl.ts (+ common.ts)
 apps/worker/src/rules.ts    Pure decision rules (unit-tested)
 config/agents.json          Assets (Pyth feed IDs, queries, DeFiLlama URLs) and agents
-public/index.html           Static scoreboard with in-browser verification
+public/                     Static site: index, agents, trades, trade, docs (+ assets/core.js, assets/site.css)
 ```
 
 ## Setup (Devnet)
@@ -76,7 +76,7 @@ Schedule them with `ops/install-timers.sh` (systemd user timers, Linux): the TVL
 
 ## The public page
 
-`public/index.html` shows each vault (realized P&L, win rate, open/closed, trades without published evidence) and every trade. **Verify** downloads the evidence file, hashes it with `crypto.subtle`, reads the trade account straight from the Solana RPC, checks the owner and the account discriminator, decodes it and compares every value in the row (evidence hash, side, size, prices, P&L, cost, status) with the chain. **Verify totals** decodes the vault account, compares its totals and checks that the page lists all of its trades. `scoreboard.json` is only an index: anything that differs from the chain is flagged. If you change the `Trade` or `Vault` structs, update `decodeTrade` / `decodeVault` in the page. **Open** shows the decision, the rule, and every source with the full page the agent read. All untrusted text is rendered with `textContent`, and only http(s) links are clickable.
+The site in `public/` has a home page, an Agents page, a Trades page, one page per trade (`trade.html#<trade address>`) and Docs. Together they show each vault (realized P&L, win rate, open/closed, trades without published evidence) and every trade. **Verify** downloads the evidence file, hashes it with `crypto.subtle`, reads the trade account straight from the Solana RPC, checks the owner and the account discriminator, decodes it and compares every value in the row (evidence hash, side, size, prices, P&L, cost, status) with the chain. **Verify totals** decodes the vault account, compares its totals and checks that the page lists all of its trades. `scoreboard.json` is only an index: anything that differs from the chain is flagged. If you change the `Trade` or `Vault` structs, update `decodeTrade` / `decodeVault` in `public/assets/core.js`. Each trade's page shows the decision, the rule, and every source with the full page the agent read. All untrusted text is rendered with `textContent`, and only http(s) links are clickable.
 
 ## Integrating your own agent
 

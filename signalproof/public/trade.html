@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade · SignalProof</title>
+<meta name="description" content="One SignalProof trade: the decision, every page the agent read, and an in-browser check against Solana.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<main class="pg">
+  <div class="page-head"><a class="back" href="trades.html">← All trades</a></div>
+  <div id="trade"><div class="empty">Loading the trade…</div></div>
+  <section id="why" aria-labelledby="why-h" hidden>
+    <div class="sec-head"><h2 id="why-h">Why it traded</h2><p>The fixed rule the agent applied to what it read.</p></div>
+    <div class="card decision" id="decision"></div>
+  </section>
+  <section id="read" aria-labelledby="read-h" hidden>
+    <div class="sec-head"><h2 id="read-h">What it read</h2><p>Every page below is part of the evidence file the trade committed to. Sources that did not vote stay in the evidence, with a dashed edge.</p></div>
+    <div class="grid2" id="sources"></div>
+  </section>
+</main>
+
+<script src="assets/core.js"></script>
+<script>
+SP.chrome("trades");
+const box = document.getElementById("trade");
+SP.loadData().then(async (DATA) => {
+  const { el } = SP;
+  const id = decodeURIComponent(location.hash.slice(1));
+  addEventListener("hashchange", () => location.reload());
+  const t = DATA.trades.find((x) => x.address === id);
+  if (!t) { box.replaceChildren(el("div", { class: "card empty" }, "This trade isn't in the index. ", el("a", { href: "trades.html", text: "See all trades" }))); return; }
+  document.title = `${t.direction.toUpperCase()} ${t.asset} · SignalProof`;
+  box.replaceChildren(el("article", { class: "card trade" },
+    el("div", { class: "trade-main" },
+      ...SP.tradeSummary(t, true),
+      el("div", { class: "row" }, SP.hashChip("Evidence", t.evidenceHash), SP.hashChip("Trade", t.address)),
+      el("div", { class: "row" },
+        t.evidenceAvailable ? el("a", { class: "btn btn-sm", href: `evidence/${t.evidenceHash}.json`, target: "_blank", rel: "noopener", text: "Raw evidence file ↗" }) : null,
+        el("a", { class: "btn btn-ghost btn-sm", href: SP.explorer(t.address), target: "_blank", rel: "noopener noreferrer", text: "Trade on explorer ↗" })),
+      SP.problemBox(t)),
+    SP.stampFor(t)));
+  if (!t.evidenceAvailable) return;
+  try {
+    const m = await SP.loadEvidence(t.evidenceHash);
+    document.getElementById("decision").replaceChildren(...SP.decisionBlock(m));
+    const sources = [...m.sources].sort((a, b) => (b.extracted?.counted_in_decision === true) - (a.extracted?.counted_in_decision === true));
+    document.getElementById("read-h").textContent = `What it read (${sources.length})`;
+    document.getElementById("sources").replaceChildren(...sources.map(SP.sourceCard));
+    document.getElementById("why").hidden = false;
+    document.getElementById("read").hidden = false;
+  } catch (e) {
+    box.append(el("p", { class: "result bad", text: "Could not load the evidence: " + e.message }));
+  }
+}).catch((e) => SP.failBox(box, e));
+</script>
+</body>
+</html>
