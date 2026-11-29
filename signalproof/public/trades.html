@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trades · SignalProof</title>
+<meta name="description" content="Every position SignalProof agents opened, each one verifiable against Solana in your browser.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<main class="pg">
+  <div class="page-head">
+    <h1>Trades</h1>
+    <p>Every position the agents opened, newest first. Press a stamp: your browser hashes the evidence file and reads the trade straight from Solana.</p>
+  </div>
+  <section aria-label="Trade list">
+    <div class="filters" id="filters" role="group" aria-label="Filter by agent"></div>
+    <div class="trades" id="trade-list"><div class="empty">Loading trades…</div></div>
+  </section>
+</main>
+
+<script src="assets/core.js"></script>
+<script>
+SP.chrome("trades");
+const list = document.getElementById("trade-list");
+const filters = document.getElementById("filters");
+SP.loadData().then((DATA) => {
+  const { el } = SP;
+  const all = SP.tradesByNewest();
+  const cards = new Map(all.map((t) => [t.address, SP.tradeCard(t)]));
+  const fromHash = () => { const a = new URLSearchParams(location.hash.slice(1)).get("agent"); return DATA.vaults.some((v) => v.address === a) ? a : ""; };
+  let agent = fromHash();
+  const options = [["", `All (${all.length})`], ...DATA.vaults.map((v) => [v.address, `${v.label} (${v.tradeCount})`])];
+  const buttons = options.map(([id, text]) => el("button", { type: "button", class: "btn btn-sm", "data-agent": id, text }));
+  filters.replaceChildren(...buttons);
+  const show = () => {
+    buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.agent === agent)));
+    const shown = all.filter((t) => !agent || t.vault === agent);
+    list.replaceChildren(...(shown.length ? shown.map((t) => cards.get(t.address)) : [el("div", { class: "empty", text: "No trades yet. The first one appears here as soon as the agent commits its evidence." })]));
+  };
+  buttons.forEach((b) => b.addEventListener("click", () => {
+    agent = b.dataset.agent;
+    history.replaceState(null, "", agent ? `#agent=${encodeURIComponent(agent)}` : location.pathname);
+    show();
+  }));
+  addEventListener("hashchange", () => { agent = fromHash(); show(); });
+  show();
+}).catch((e) => SP.failBox(list, e));
+</script>
+</body>
+</html>
